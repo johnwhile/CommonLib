@@ -2,14 +2,7 @@
 using Common.Maths;
 using Common.Tools;
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Reflection;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Forms;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.Window;
 
 namespace Test_Code
 {
@@ -105,11 +98,26 @@ namespace Test_Code
         [STAThread]
         static void Main(string[] args)
         {
+
+        }
+        public static void TestCodeA()
+        {
+            EncodeStructArray<Vector3f, ushort> Normals = new EncodeStructArray<Vector3f, ushort>(
+               result => UnitSphericalPacker16.Decode(result),
+               result => UnitSphericalPacker16.Encode(result));
+
+            Normals[1] = new Vector3f(1,0,0);
+
+            var n = Normals[1];
+
+        }
+        public static void TestCodeB()
+        {
             var directory = @"C:\Users\Administrator\Desktop\Shapes2";
             var directory2 = @"C:\Users\Administrator\Desktop\Shapes2_converted";
             var filenames = Directory.GetFiles(directory);
 
-            foreach(var filename in filenames)
+            foreach (var filename in filenames)
             {
                 EmpyrionModel model;
                 using (var file = File.OpenRead(filename))
@@ -126,6 +134,8 @@ namespace Test_Code
                     model.Write(writer);
                 }
             }
+
+
         }
     }
 }

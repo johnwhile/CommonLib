@@ -298,7 +298,7 @@ namespace Common
         /// <summary>
         /// Return the byte size of buffer. Resize the array if set a different value.
         /// </summary>
-        /// <remarks>Of course, the set value will be the minimum possible respect the size of T</remarks>
+        /// <remarks>Of course, the set value will be the minimum possible respect the size of <typeparamref name="T"/> </remarks>
         public int ByteSize
         {
             get => m_buffer?.Length * m_tsize ?? 0;
