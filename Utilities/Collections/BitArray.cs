@@ -527,23 +527,22 @@ namespace Common.Tools
         }
     }
     /// <summary>
-    /// Two dimension Bit array
+    /// Two dimension Bit array <br/>
+    /// <code>
+    /// ┌─────► j (W)<br/>
+    /// │<br/>
+    /// │<br/>
+    /// ▼<br/>
+    /// i(H)<br/></code>
     /// </summary>
     public class BitArray2 : BitField
     {
-        // ---------> j (W)
-        // |
-        // |
-        // |
-        // |
-        // v i(H)
-
         int width, heigth;
 
         /// <summary>
         /// num of rows
         /// </summary>
-        public int Heigth { get { return heigth; } }
+        public int Height { get { return heigth; } }
         /// <summary>
         /// num or columns
         /// </summary>
@@ -558,6 +557,11 @@ namespace Common.Tools
         {
             this.width = width;
             this.heigth = heigth;
+        }
+
+        public void SetRow(int i, int lenght, byte[] stream)
+        {
+
         }
 
         /// <summary>
@@ -596,7 +600,22 @@ namespace Common.Tools
                 }
             return densitymap;
         }
+        /// <summary>
+        /// Convert a bitmap to a 2d grid of bit, set '1' when Brightness of pixel less than threshold
+        /// </summary>
+        public static Bitmap SaveAsGrayBitmap(BitArray2 map)
+        {
+            Bitmap bmp = new Bitmap(map.Width, map.Height, System.Drawing.Imaging.PixelFormat.Format1bppIndexed);
 
+            int w = map.Width;
+            int h = map.Height;
+
+            for (int i = 0; i < h; i++)
+                for (int j = 0; j < w; j++)
+                    if (map[i, j]) bmp.SetPixel(i, j, Color.Black);
+                
+            return bmp;
+        }
 
 
         /// <summary>

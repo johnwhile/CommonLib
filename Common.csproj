@@ -115,6 +115,8 @@
     <Compile Include="Maths\Geometries\Manifold.cs" />
     <Compile Include="Maths\Geometries\Mesh\Compression.cs" />
     <Compile Include="Maths\Geometries\Mesh\TriMesh.cs" />
+    <Compile Include="QRCode\QRCode.cs" />
+    <Compile Include="Utilities\Collections\BitStream.cs" />
     <Compile Include="Utilities\StructBufferChunked.cs" />
     <Compile Include="Fonts\SystemFont.cs" />
     <Compile Include="Graphics\BitmapTool.cs" />
@@ -338,9 +340,7 @@
       <Version>4.5.5</Version>
     </PackageReference>
   </ItemGroup>
-  <ItemGroup>
-    <Folder Include="QRCode\" />
-  </ItemGroup>
+  <ItemGroup />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
        Other similar extension points exist, see Microsoft.Common.targets.

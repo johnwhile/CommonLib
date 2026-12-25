@@ -40,7 +40,7 @@ namespace Common.Partitions
         {
             this.density = density;
             Width = density.Width;
-            Height = density.Heigth;
+            Height = density.Height;
             int depth = GetDepth(Maths.Mathelp.MIN(Width, Height));
             leveladdress = new Dictionary<UInt32, VoxelNode2d>[depth];
             for (int l = 0; l < depth; l++)
