@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace Common.Tools
@@ -10,24 +11,27 @@ namespace Common.Tools
 
     /// <summary>
     /// One dimensinal bit array
+    /// <code>
+    /// ─────► i (W)<br/>
+    /// </code>
     /// </summary>
     public class BitStream : IEnumerable<bool>
     {
         const int FULL = unchecked((int)0xffffffff);
-        protected int[] stream;
-
         protected int count;
+        protected int[] stream;
+        //protected StructBuffer<uint> stream;
+
 
         /// <summary>
         /// Empty constructor
         /// </summary>
-        private BitStream()
+        private BitStream() : base()
         {
 
         }
 
         /// <summary>
-        /// Initialize a field with initial value
         /// </summary>
         public BitStream(int count)
         {
@@ -36,16 +40,38 @@ namespace Common.Tools
             int size = (count - 1) / 32 + 1;
             if (size < 1 || size > int.MaxValue) throw new ArgumentOutOfRangeException("wrong Size");
             stream = new int[size];
+            //stream = new StructBuffer<uint>(size);
         }
 
         /// <summary>
         /// Initialize a field using a bitfield, if the stream.lenght &lt; size * 8 the remain bits will be set to 0
         /// </summary>
-        public BitStream(byte[] data)
-            : this(data.Length*8)
+        public BitStream(byte[] data) : this(data.Length * 8)
         {
+
             MemoryTool.WriteStruct(data, stream, data.Length);
         }
+        public BitStream(IEnumerable<int> data, int offset, int count)
+        {
+            List<int> ints = new List<int>(data);
+
+
+
+
+            int i = 0;
+            foreach (int d in data)
+            {
+                if (i>offset)
+                {
+                    this[d]
+                }
+                i++;
+            }
+
+
+        }
+
+
         /// <summary>
         /// The size of bit's field, can be any number but BytesSize was always a multiple of 4 bytes
         /// </summary>
@@ -91,7 +117,6 @@ namespace Common.Tools
 
         bool getbit(int ichuck, int ioffset) => (stream[ichuck] & (1 << ioffset)) != 0;
 
-
         public void SetAll(bool value)
         {
             int n = value ? FULL : 0;
@@ -99,7 +124,7 @@ namespace Common.Tools
         }
 
         /// <summary>
-        /// Do AND operator for all bits, if bitarray is smaller the missing value are considered '1'
+        /// Do AND operator for all bits
         /// </summary>
         public void AND(BitStream data)
         {
@@ -107,7 +132,7 @@ namespace Common.Tools
             for (int i = 0; i < min; i++) stream[i] = stream[i] & data.stream[i];
         }
         /// <summary>
-        /// Do OR operator for all bits, if bitarray is smaller the missing value are considered '0'
+        /// Do OR operator for all bits
         /// </summary>
         public void OR(BitStream data)
         {
@@ -136,7 +161,7 @@ namespace Common.Tools
         /// Find in the field the "value" from "istart".
         /// Code optimized
         /// </summary>
-        protected int search(int istart, bool value)
+        public virtual int Search(int istart, bool value)
         {
             // the integer's block containing the istart's index
             int ichunkStart = istart / 32;
@@ -439,15 +464,8 @@ namespace Common.Tools
     /// </summary>
     public class BitStream2 : BitStream
     {
-        int width, heigth;
-
-        /// <summary>
-        /// num of rows
-        /// </summary>
-        public int Height { get { return heigth; } }
-        /// <summary>
-        /// num or columns
-        /// </summary>
+        int width, height;
+        public int Height { get { return height; } }
         public int Width { get { return width; } }
 
         /// <summary>
@@ -458,31 +476,26 @@ namespace Common.Tools
             : base(width * heigth)
         {
             this.width = width;
-            this.heigth = heigth;
+            this.height = heigth;
         }
 
-        public void SetRow(int i, int lenght, byte[] stream)
-        {
-
-        }
 
         /// <summary>
         /// </summary>
         /// <param name="i">Row [0-Height]</param>
         /// <param name="j">Column [0-Width]</param>
-        /// <returns></returns>
         public bool this[int i, int j]
         {
-            get { return base[i * width + j]; }
-            set { base[i * width + j] = value; }
+            get => base[i * width + j];
+            set => base[i * width + j] = value;
         }
 
         /// <summary>
         /// Convert a bitmap to a 2d grid of bit, set '1' when Brightness of pixel less than threshold
         /// </summary>
-        public static BitArray2 LoadFromGrayBitmap(Bitmap map, float threshold = 0.5f)
+        public static BitStream2 FromBitmap(Bitmap map, float threshold = 0.5f)
         {
-            BitArray2 densitymap = new BitArray2(map.Width, map.Height);
+            BitStream2 densitymap = new BitStream2(map.Width, map.Height);
 
             int w = map.Width;
             int h = map.Height;
@@ -505,16 +518,13 @@ namespace Common.Tools
         /// <summary>
         /// Convert a bitmap to a 2d grid of bit, set '1' when Brightness of pixel less than threshold
         /// </summary>
-        public static Bitmap SaveAsGrayBitmap(BitArray2 map)
+        public Bitmap ToBitmap()
         {
-            Bitmap bmp = new Bitmap(map.Width, map.Height, System.Drawing.Imaging.PixelFormat.Format1bppIndexed);
+            Bitmap bmp = new Bitmap(width, height, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
 
-            int w = map.Width;
-            int h = map.Height;
-
-            for (int i = 0; i < h; i++)
-                for (int j = 0; j < w; j++)
-                    if (map[i, j]) bmp.SetPixel(i, j, Color.Black);
+            for (int i = 0; i < height; i++)
+                for (int j = 0; j < width; j++)
+                    bmp.SetPixel(i, j, this[i, j] ? Color.Black : Color.White);
                 
             return bmp;
         }
@@ -527,18 +537,69 @@ namespace Common.Tools
         public override string ToExtendedString()
         {
             StringBuilder str = new StringBuilder();
-            for (int i = 0; i < heigth; i++)
+            for (int i = 0; i < height; i++)
                 str.AppendLine(base.getbitstring(i * width, width, false));
             return str.ToString();
         }
         public override string ToCompactString()
         {
             StringBuilder str = new StringBuilder();
-            for (int i = 0; i < heigth; i++)
+            for (int i = 0; i < height; i++)
                 str.AppendLine(i + "." + base.getbitstring(i * width, width, true));
             return str.ToString();
         }
 
+    }
+
+    /// <summary>
+    /// Three dimension Bit array <br/>
+    /// <code>
+    /// <br/>
+    ///   k (D)
+    ///  /
+    /// ┌─────► j (W)<br/>
+    /// │<br/>
+    /// │<br/>
+    /// ▼<br/>
+    /// i(H)<br/></code>
+    /// </summary>
+    public class BitStream3 : BitStream
+    {
+        int width, heigth, depth;
+        public int Height => heigth;
+        public int Width => width;
+        public int Depth => depth;
+
+        /// <summary>
+        /// </summary>
+        /// <param name="width">colums</param>
+        /// <param name="heigth">rows</param>
+        public BitStream3(int width, int heigth, int depth)
+            : base(width * heigth * depth)
+        {
+            this.width = width;
+            this.heigth = heigth;
+            this.depth = depth;
+        }
+
+        /// <summary>
+        /// </summary>
+        /// <param name="i">Row [0-Height]</param>
+        /// <param name="j">Column [0-Width]</param>
+        public bool this[Vector3ui coord]
+        {
+            get => base[(int)(coord.x * width + coord.y * heigth + coord.z)];
+            set => base[(int)(coord.x * width + coord.y * heigth + coord.z)] = value;
+        }
+        /// <summary>
+        /// </summary>
+        /// <param name="i">Row [0-Height]</param>
+        /// <param name="j">Column [0-Width]</param>
+        public bool this[int i, int j, int k]
+        {
+            get => base[i * width + j * heigth + k];
+            set => base[i * width + j * heigth + k] = value;
+        }
     }
 
 }

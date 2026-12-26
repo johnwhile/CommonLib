@@ -17,29 +17,31 @@ namespace Test_qrcode
     public partial class Form1 : Form
     {
         QRCode qr;
-        Bitmap map;
+
         public Form1()
         {
             InitializeComponent();
 
-            BitStream2 stream = new BitStream2(6, 6);
+            qr = new QRCode(1);
 
-            stream[0,0] = true;
-            stream[5,5] = true;
-
-            Debug.WriteLine(stream.ToExtendedString());
-
-
-
-
-            map = BitArray2.SaveAsGrayBitmap(qr.Matrix);
+            Debug.WriteLine(qr.Matrix.ToExtendedString());
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
+            int size = 20;
+            for(int i = 0; i< qr.Matrix.Height; i++)
+                for(int j=0;j< qr.Matrix.Width;j++)
+                {
+                    e.Graphics.DrawRectangle(Pens.LightGray, i * size, j * size, size, size);
+                    if (qr.Matrix[i,j])
+                        e.Graphics.FillRectangle(Brushes.Black, i * size, j * size, size, size);
+                }
 
-            e.Graphics.DrawImage(map, 0, 0);
+
+
+            //e.Graphics.DrawImage(map, 0, 0);
 
         }
     }

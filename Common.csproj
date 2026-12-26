@@ -165,7 +165,6 @@
     <Compile Include="Debug.cs" />
     <Compile Include="Disposable.cs" />
     <Compile Include="Utilities\BufferList.cs" />
-    <Compile Include="Utilities\Collections\BitArray.cs" />
     <Compile Include="Utilities\Collections\BitPartitioned.cs" />
     <Compile Include="Utilities\Collections\CircularList.cs" />
     <Compile Include="Utilities\Collections\CollectionManager.cs" />

@@ -13,7 +13,7 @@ namespace Common.Maths
         /// </summary>
         /// <param name="addVertices">true if vertex will be add in the returned mesh</param>
         /// <param name="addTriangles">true if triangles will be add in the returned mesh</param>
-        public TriMesh RemapMesh(BitArray1 addVertices = null, BitArray1 addTriangles = null)
+        public TriMesh RemapMesh(BitStream addVertices = null, BitStream addTriangles = null)
         {
             int submeshcount = SubMeshCount;
 
@@ -351,8 +351,8 @@ namespace Common.Maths
 
             //build the indices map as bit array because is the best option for memory usage
             (int offset, int max) = Mathelp.GetMinMax(submesh.Indices);
-            BitArray1 utilsMap = BitArray1.Create(submesh.Indices, offset, max - offset + 1);
-            int vertsCount = utilsMap.GetCount1;
+            BitStream utilsMap = new BitStream(submesh.Indices, offset, max - offset + 1);
+            int vertsCount = utilsMap.GetOneCount;
 
 
             //build new vertices list with only index found in indices list

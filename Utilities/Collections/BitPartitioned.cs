@@ -70,7 +70,7 @@ namespace Common.Tools
 
     public class BitLeaf : BitNode
     {
-        public BitArray2 bits = null;
+        public BitStream2 bits = null;
 
         public BitLeaf(BitTree main, int i, int j, int width, int heigth)
             : base(main, i, j, width, heigth)

@@ -302,7 +302,7 @@ namespace Common
         public int ByteSize
         {
             get => m_buffer?.Length * m_tsize ?? 0;
-            private set
+            protected set
             {
                 //2 146 435 071
                 if (value > MAXSIZE) throw new OverflowException("array too big");

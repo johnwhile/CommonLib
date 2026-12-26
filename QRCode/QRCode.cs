@@ -29,8 +29,8 @@ namespace Common.QRCode
         public static int GetDimension(int version) => 21 + (version - 1) * 4;
         public static readonly char[] Numeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
         public static readonly char[] Alphabet = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', ' ', '$', '%', '*', '+', '-', '.', '/', ':' };
-        private static readonly BitArray2 FindPattern;
-        public readonly BitArray2 Matrix;
+        private static readonly BitStream2 FindPattern;
+        public readonly BitStream2 Matrix;
         
         static QRCode()
         {
@@ -84,7 +84,7 @@ namespace Common.QRCode
         public QRCode(int version)
         {
             int dim = GetDimension(version);
-            Matrix = new BitArray2(dim, dim);
+            Matrix = new BitStream2(dim, dim);
 
             DrawFinderPatterns();
         }

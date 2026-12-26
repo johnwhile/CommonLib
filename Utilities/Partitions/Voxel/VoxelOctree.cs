@@ -16,7 +16,7 @@ namespace Common.Partitions
     /// </summary>
     public class VoxelOctree : IEnumerable<VoxelNode>
     {
-        public BitArray3 density;
+        public BitStream3 density;
         public VoxelNode root;
         public int Depth = 0;
         public int VoxelCount = 0;
@@ -38,13 +38,13 @@ namespace Common.Partitions
 
                 byte[] stream = reader.ReadBytes(numDensityPt / 8);
 
-                density = new BitArray3(width + 1, width + 1, width + 1, stream);
+                density = new BitStream3(width + 1, width + 1, width + 1);
             }
         }
 
         public void InitTree()
         {
-            root = new VoxelNode(this, 0, 0, 0, 0, 0, (uint)density.width, (uint)density.heigth, (uint)density.depth);
+            root = new VoxelNode(this, 0, 0, 0, 0, 0, (uint)density.Width, (uint)density.Height, (uint)density.Depth);
         }
 
         public List<VoxelNode> Nodes
