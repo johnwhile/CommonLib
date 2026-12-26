@@ -10,15 +10,28 @@ using Common;
 using Common.QRCode;
 using Common.Tools;
 
+using System.Diagnostics;
+
 namespace Test_qrcode
 {
     public partial class Form1 : Form
     {
-        QRCode qr = new QRCode(1);
+        QRCode qr;
         Bitmap map;
         public Form1()
         {
             InitializeComponent();
+
+            BitStream2 stream = new BitStream2(6, 6);
+
+            stream[0,0] = true;
+            stream[5,5] = true;
+
+            Debug.WriteLine(stream.ToExtendedString());
+
+
+
+
             map = BitArray2.SaveAsGrayBitmap(qr.Matrix);
         }
 

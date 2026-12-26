@@ -1,24 +1,22 @@
-﻿using System;
+﻿using Common.Maths;
+using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Text;
-
-using Common.Maths;
 using System.Drawing;
-using System.Buffers;
-using System.Threading;
+using System.Text;
 
 namespace Common.Tools
 {
-    public abstract class BitStream : IEnumerable<bool>
+
+    /// <summary>
+    /// One dimensinal bit array
+    /// </summary>
+    public class BitStream : IEnumerable<bool>
     {
         const int FULL = unchecked((int)0xffffffff);
-
-        protected int[] field;
-        protected int size;
+        protected int[] stream;
 
         protected int count;
-
 
         /// <summary>
         /// Empty constructor
@@ -31,24 +29,22 @@ namespace Common.Tools
         /// <summary>
         /// Initialize a field with initial value
         /// </summary>
-        protected BitStream(int count)
+        public BitStream(int count)
         {
             this.count = count;
             //length = (count + 32 - 1) / 32;
-            size = (count - 1) / 32 + 1;
+            int size = (count - 1) / 32 + 1;
             if (size < 1 || size > int.MaxValue) throw new ArgumentOutOfRangeException("wrong Size");
-            field = new int[size];
+            stream = new int[size];
         }
 
         /// <summary>
         /// Initialize a field using a bitfield, if the stream.lenght &lt; size * 8 the remain bits will be set to 0
         /// </summary>
-        protected BitStream(int count, byte[] stream)
-            : this(count)
+        public BitStream(byte[] data)
+            : this(data.Length*8)
         {
-            int max = Maths.Mathelp.MIN(size * 4, stream.Length);
-            MemoryTool.WriteStruct(stream, field, max);
-
+            MemoryTool.WriteStruct(data, stream, data.Length);
         }
         /// <summary>
         /// The size of bit's field, can be any number but BytesSize was always a multiple of 4 bytes
@@ -66,7 +62,7 @@ namespace Common.Tools
             {
                 int count = 0;
                 int mask = 1;
-                foreach (int chunk in field)
+                foreach (int chunk in stream)
                 {
                     mask = 1;
                     switch (chunk)
@@ -85,53 +81,47 @@ namespace Common.Tools
         /// </summary>
         public bool this[int i]
         {
-            get { return getBit(i / 32, i % 32); }
-            set { setBit(i / 32, i % 32, value); }
+            get => getbit(i / 32, i % 32);
+            set 
+            {
+                if (value) stream[i / 32] |= 1 << (i % 32);
+                else stream[i / 32] &= ~(1 << (i % 32));
+            }
         }
+
+        bool getbit(int ichuck, int ioffset) => (stream[ichuck] & (1 << ioffset)) != 0;
+
 
         public void SetAll(bool value)
         {
             int n = value ? FULL : 0;
-            for (int i = 0; i < size; i++) field[i] = n;
+            for (int i = 0; i < stream.Length; i++) stream[i] = n;
         }
 
         /// <summary>
         /// Do AND operator for all bits, if bitarray is smaller the missing value are considered '1'
         /// </summary>
-        public void AND(BitField bitarray)
+        public void AND(BitStream data)
         {
-            int min = size;
-            if (min > bitarray.length) min = bitarray.length;
-            for (int i = 0; i < min; i++) field[i] = field[i] & bitarray.field[i];
+            int min = Math.Min(stream.Length, data.stream.Length);
+            for (int i = 0; i < min; i++) stream[i] = stream[i] & data.stream[i];
         }
         /// <summary>
         /// Do OR operator for all bits, if bitarray is smaller the missing value are considered '0'
         /// </summary>
-        public void OR(BitField bitarray)
+        public void OR(BitStream data)
         {
-            int min = size;
-            if (min > bitarray.length) min = bitarray.length;
-            for (int i = 0; i < min; i++) field[i] = field[i] | bitarray.field[i];
+            int min = Math.Min(stream.Length, data.stream.Length);
+            for (int i = 0; i < min; i++) stream[i] = stream[i] | data.stream[i];
         }
         /// <summary>
         /// Do NOT operator for all bits
         /// </summary>
         public void NOT()
         {
-            for (int i = 0; i < size; i++) field[i] = ~field[i];
+            for (int i = 0; i < stream.Length; i++) stream[i] = ~stream[i];
         }
 
-
-        protected void setBit(int ichunk, int ioffset, bool value)
-        {
-            if (value) field[ichunk] |= 1 << ioffset;
-            else field[ichunk] &= ~(1 << ioffset);
-        }
-
-        protected bool getBit(int ichunk, int ioffset)
-        {
-            return (field[ichunk] & (1 << ioffset)) != 0;
-        }
 
 
         /// <summary>
@@ -139,7 +129,7 @@ namespace Common.Tools
         /// </summary>
         protected int search(int ichunk, int ioffset, bool value)
         {
-            while (ioffset < 32 && getBit(ichunk, ioffset) != value) { ioffset++; }
+            while (ioffset < 32 && getbit(ichunk, ioffset) != value) { ioffset++; }
             return ioffset >= 32 ? -1 : ioffset + ichunk * 32;
         }
         /// <summary>
@@ -179,7 +169,7 @@ namespace Common.Tools
 
 
             // beginning integer contain a '1' after offset (valid for case '1' or '0')
-            int chunkInteger = value ? field[ichunk] : ~field[ichunk];
+            int chunkInteger = value ? stream[ichunk] : ~stream[ichunk];
 
             //string test = Tool.GetBinaryString((uint)(chunkInteger & maskR));
 
@@ -190,21 +180,21 @@ namespace Common.Tools
             ichunk++;
 
             // filter 32 by 32 indices the list for a fast search
-            while (ichunk < size && field[ichunk] == empty) { ichunk++; }
+            while (ichunk < stream.Length && stream[ichunk] == empty) { ichunk++; }
 
             //--------------------------------------
             // if not found test from "0" to "start"
             //--------------------------------------
-            if (ichunk >= size)
+            if (ichunk >= stream.Length)
             {
                 // filter 32 by 32 indices the list for a fast search
                 ichunk = 0;
-                while (ichunk < ichunkStart && field[ichunk] == empty) { ichunk++; }
+                while (ichunk < ichunkStart && stream[ichunk] == empty) { ichunk++; }
 
                 if (ichunk >= ichunkStart)
                 {
                     // begining integer contain a '1' before offset
-                    chunkInteger = value ? field[ichunk] : ~field[ichunk];
+                    chunkInteger = value ? stream[ichunk] : ~stream[ichunk];
                     if ((chunkInteger & (~maskR)) != 0)
                         return search(ichunk, 0, value);
                 }
@@ -299,59 +289,46 @@ namespace Common.Tools
             else
             {
                 char[] chars = new char[Size];
-                for (int i = 0; i < Size; i++) chars[i] = this[Start + i] ? '1' : '0';
+                for (int i = 0; i < Size; i++) chars[i] = this[Start + i] ? '■' : '□';
                 return new string(chars);
             }
         }
 
         /// <summary>
-        /// Debugger for all derived bitfield classes, it show the field array in compact mode
+        /// Convert bitarray in string with '1' or '0'
         /// </summary>
-        public static string ToCompactString(BitField bitfield)
-        {
-            return bitfield.getbitstring(0, bitfield.bitCount, true);
-        }
+        public virtual string ToExtendedString() => getbitstring(0, count, false);
+        /// <summary>
+        /// Convert bitarray in string with '1' or '0' (compact mode)
+        /// </summary>
+        public virtual string ToCompactString() => getbitstring(0, count, true);
 
-        public virtual string ToExtendedString()
-        {
-            return getbitstring(0, size * 32, false);
-        }
 
-        public virtual string ToCompactString()
-        {
-            return ToCompactString(this);
-        }
-
-        public static T Clone<T>(T source) where T : BitField
+        public static T Clone<T>(T source) where T : BitStream
         {
             T copy = (T)Activator.CreateInstance(typeof(T), true);
-            copy.field = (int[])source.field.Clone();
-            copy.length = source.length;
-            copy.bitCount = source.bitCount;
+            copy.stream = (int[])source.stream.Clone();
+            copy.count = source.count;
             return copy;
         }
-
 
         #region Enumerators
         public IEnumerator<bool> GetEnumerator()
         {
             int i, j;
-
+            int size = stream.Length;
             for (i = 0; i < size; i++)
             {
                 int remain = i < size - 1 ? 32 : count % 32;
-                int value = field[i];
+                int value = stream[i];
                 for (j = 0; j < remain; j++)
                     yield return (value & (1 << j)) != 0;
             }
             yield break;
         }
 
-        IEnumerator IEnumerable.GetEnumerator()
-        {
-            return GetEnumerator();
-        }
-
+        IEnumerator IEnumerable.GetEnumerator()=> GetEnumerator();
+        
         /// <summary>
         /// yield return implementation, return all bit from 0 to last
         /// </summary>
@@ -360,29 +337,28 @@ namespace Common.Tools
             get
             {
                 int i = 0;
+                int size = stream.Length;
                 // from 0 to last full-used chunk
                 while (i < size - 1)
                 {
-                    int chunk = field[i];
+                    int chunk = stream[i];
 
                     if (chunk == FULL) for (int j = 0; j < 32; j++) yield return true;
                     else if (chunk == 0) for (int j = 0; j < 32; j++) yield return false;
-                    else for (int  j = 0, mask = 1; j < 32; j++, mask <<= 1) yield return (field[i] & mask) != 0;
+                    else for (int  j = 0, mask = 1; j < 32; j++, mask <<= 1) yield return (stream[i] & mask) != 0;
 
                     i++;
                 }
                 // last chunk can not be completly used
                 if (i < size)
                 {
-                    int chunk = field[i];
+                    int chunk = stream[i];
                     int remain = count % 32;
-                    for (int j = 0, mask = 1; j < remain; j++, mask <<= 1) yield return (field[i] & mask) != 0;
+                    for (int j = 0, mask = 1; j < remain; j++, mask <<= 1) yield return (stream[i] & mask) != 0;
                 }
                 yield break;
             }
         }
-
-
         /// <summary>
         /// inverted list of <see cref="IndicesList"/>
         /// </summary>
@@ -390,10 +366,11 @@ namespace Common.Tools
         {
             get
             {
+                int size = stream.Length;
                 int i = size - 1;
 
                 // last chunk can not be completly used
-                int chunk = field[i];
+                int chunk = stream[i];
                 int remain = count % 32;
                 for (int j = remain, mask = 1 << remain-1; j >= 0; j--, mask >>= 1)
                     if ((chunk & mask) != 0) yield return i * 32 + j;
@@ -402,7 +379,7 @@ namespace Common.Tools
                 // from last full-used chunk to 0
                 while (i >= 0)
                 {
-                    chunk = field[i];
+                    chunk = stream[i];
 
                     if (chunk == FULL)
                         for (int j = 31; j >= 0; j--) yield return i * 32 + j;
@@ -413,9 +390,6 @@ namespace Common.Tools
                 }
             }
         }
-
-
-
         /// <summary>
         /// yield return implementation, return the bit value as position index, from begin to end
         /// </summary>
@@ -424,11 +398,11 @@ namespace Common.Tools
             get
             {
                 int i = 0;
-
+                int size = stream.Length;
                 // from 0 to last full-used chunk
                 while (i < size - 1)
                 {
-                    int chunk = field[i];
+                    int chunk = stream[i];
 
                     // if chunk is full return all number
                     if (chunk == FULL)
@@ -444,7 +418,7 @@ namespace Common.Tools
                 // last chunk can not be completly used
                 if (i < size)
                 {
-                    int chunk = field[i];
+                    int chunk = stream[i];
                     int remain = count % 32;
                     for (int j = 0, mask = 1; j < remain; j++, mask <<= 1)
                         if ((chunk & mask) != 0) yield return i * 32 + j;
@@ -455,55 +429,6 @@ namespace Common.Tools
         #endregion
     }
     /// <summary>
-    /// One dimension Bit array
-    /// </summary>
-    public class BitStream1 : BitStream
-    {
-        public BitArray1(int count, byte[] stream) : base(count,stream) { }
-
-        public BitArray1(int count, bool initialvalue = false) : base(count, initialvalue) { }
-
-
-        public BitArray1 Clone()
-        {
-            return BitField.Clone(this);
-        }
-
-        /// <summary>
-        /// </summary>
-        /// <typeparam name="T">must be a not negative int, uint, short, ushort, byte, sbyte</typeparam>
-        /// <param name="offset">to optimize and reduce size, use the min value of list, all number in list will be subtracted this value</param>
-        /// <param name="size">number of bits, generally it's the max value of list, is necessary to initialize the internal array</param>
-        /// <returns></returns>
-        public static BitArray1 Create<T>(IEnumerable<T> list, int offset, int size) where T : struct, IComparable
-        {
-            BitArray1 array = new BitArray1(size);
-            foreach(var number in list)
-            {
-                int val = Convert.ToInt32(number) - offset;
-                array[val] = true;
-            }
-            return array;
-
-        }
-
-
-        /// <summary>
-        /// Search the position of a index by boolean value, return -1 if not found
-        /// </summary>
-        public int SearchNext(int istart, bool value)
-        {
-            return search(istart, value);
-        }
-        /// <summary>
-        /// Search the position of a index by boolean value, return -1 if not found
-        /// </summary>
-        public int SearchNext_old(int istart, bool value)
-        {
-            return search_old(istart, value);
-        }
-    }
-    /// <summary>
     /// Two dimension Bit array <br/>
     /// <code>
     /// ┌─────► j (W)<br/>
@@ -512,7 +437,7 @@ namespace Common.Tools
     /// ▼<br/>
     /// i(H)<br/></code>
     /// </summary>
-    public class BitArray2 : BitField
+    public class BitStream2 : BitStream
     {
         int width, heigth;
 
@@ -529,8 +454,8 @@ namespace Common.Tools
         /// </summary>
         /// <param name="width">colums</param>
         /// <param name="heigth">rows</param>
-        public BitArray2(int width, int heigth, bool initialvalue = false)
-            : base(width * heigth, initialvalue)
+        public BitStream2(int width, int heigth)
+            : base(width * heigth)
         {
             this.width = width;
             this.heigth = heigth;
