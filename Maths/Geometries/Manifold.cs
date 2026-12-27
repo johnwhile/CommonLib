@@ -92,7 +92,7 @@ namespace Common.Maths
                 int last_t = triangles.Count - 1;
                 triangles[t] = triangles[last_t];
                 triangles[last_t] = Triangle.Empty;
-                triangles.Count--;
+                //triangles.Count--;
 
                 edge_changeTriangleIndex(triangles[t].e0, last_t, t);
                 edge_changeTriangleIndex(triangles[t].e1, last_t, t);
@@ -122,7 +122,7 @@ namespace Common.Maths
                 edges[e] = edges[last_e];
                 edges[last_e] = Edge.Empty;
                 edges_hash[edges[e].GetHashCode()] = e;
-                edges.Count--;
+                //edges.Count--;
 
                 triangle_changeEdgeIndex(edges[e].t0, last_e, e);
                 triangle_changeEdgeIndex(edges[e].t1, last_e, e);

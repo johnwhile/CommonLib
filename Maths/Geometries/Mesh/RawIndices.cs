@@ -34,9 +34,9 @@ namespace Common.Maths
             {
                 switch (m_format)
                 {
-                    case IndexFormat.Index8bit: return m_buffer.BytesCount;
-                    case IndexFormat.Index16bit: return m_buffer.BytesCount / 2;
-                    case IndexFormat.Index32bit: return m_buffer.BytesCount / 4;
+                    case IndexFormat.Index8bit: return m_buffer.Count;
+                    case IndexFormat.Index16bit: return m_buffer.Count / 2;
+                    case IndexFormat.Index32bit: return m_buffer.Count / 4;
                     default: return 0;
                 }
             }

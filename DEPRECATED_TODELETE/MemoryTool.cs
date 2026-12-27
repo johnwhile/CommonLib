@@ -8,6 +8,7 @@ namespace Common.Tools
     /// A tool to write managed/unmanaged source to unmanaged buffers (COM like directx).
     /// For a better performance there aren't implemented Exeptions
     /// </summary>
+    [Obsolete]
     public static class MemoryTool
     {
         #region Generic array

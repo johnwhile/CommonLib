@@ -19,8 +19,9 @@ namespace Common.Tools
     {
         const int FULL = unchecked((int)0xffffffff);
         protected int count;
-        protected int[] stream;
-        //protected StructBuffer<uint> stream;
+        //protected int[] stream;
+        
+        protected StructBuffer<int> stream;
 
 
         /// <summary>
@@ -39,8 +40,8 @@ namespace Common.Tools
             //length = (count + 32 - 1) / 32;
             int size = (count - 1) / 32 + 1;
             if (size < 1 || size > int.MaxValue) throw new ArgumentOutOfRangeException("wrong Size");
-            stream = new int[size];
-            //stream = new StructBuffer<uint>(size);
+            //stream = new int[size];
+            stream = new StructBuffer<int>(size);
         }
 
         /// <summary>
@@ -48,22 +49,19 @@ namespace Common.Tools
         /// </summary>
         public BitStream(byte[] data) : this(data.Length * 8)
         {
-
-            MemoryTool.WriteStruct(data, stream, data.Length);
+            stream.SetGeneric(data, 0, sizeof(byte));
+            //MemoryTool.WriteStruct(data, stream, data.Length);
         }
         public BitStream(IEnumerable<int> data, int offset, int count)
         {
             List<int> ints = new List<int>(data);
-
-
-
 
             int i = 0;
             foreach (int d in data)
             {
                 if (i>offset)
                 {
-                    this[d]
+
                 }
                 i++;
             }
@@ -120,7 +118,7 @@ namespace Common.Tools
         public void SetAll(bool value)
         {
             int n = value ? FULL : 0;
-            for (int i = 0; i < stream.Length; i++) stream[i] = n;
+            for (int i = 0; i < stream.Count; i++) stream[i] = n;
         }
 
         /// <summary>
@@ -128,7 +126,7 @@ namespace Common.Tools
         /// </summary>
         public void AND(BitStream data)
         {
-            int min = Math.Min(stream.Length, data.stream.Length);
+            int min = Math.Min(stream.Count, data.stream.Count);
             for (int i = 0; i < min; i++) stream[i] = stream[i] & data.stream[i];
         }
         /// <summary>
@@ -136,7 +134,7 @@ namespace Common.Tools
         /// </summary>
         public void OR(BitStream data)
         {
-            int min = Math.Min(stream.Length, data.stream.Length);
+            int min = Math.Min(stream.Count, data.stream.Count);
             for (int i = 0; i < min; i++) stream[i] = stream[i] | data.stream[i];
         }
         /// <summary>
@@ -144,7 +142,7 @@ namespace Common.Tools
         /// </summary>
         public void NOT()
         {
-            for (int i = 0; i < stream.Length; i++) stream[i] = ~stream[i];
+            for (int i = 0; i < stream.Count; i++) stream[i] = ~stream[i];
         }
 
 
@@ -205,12 +203,12 @@ namespace Common.Tools
             ichunk++;
 
             // filter 32 by 32 indices the list for a fast search
-            while (ichunk < stream.Length && stream[ichunk] == empty) { ichunk++; }
+            while (ichunk < stream.Count && stream[ichunk] == empty) { ichunk++; }
 
             //--------------------------------------
             // if not found test from "0" to "start"
             //--------------------------------------
-            if (ichunk >= stream.Length)
+            if (ichunk >= stream.Count)
             {
                 // filter 32 by 32 indices the list for a fast search
                 ichunk = 0;
@@ -332,7 +330,7 @@ namespace Common.Tools
         public static T Clone<T>(T source) where T : BitStream
         {
             T copy = (T)Activator.CreateInstance(typeof(T), true);
-            copy.stream = (int[])source.stream.Clone();
+            //copy.stream = (int[])source.stream.Clone();
             copy.count = source.count;
             return copy;
         }
@@ -341,7 +339,7 @@ namespace Common.Tools
         public IEnumerator<bool> GetEnumerator()
         {
             int i, j;
-            int size = stream.Length;
+            int size = stream.Count;
             for (i = 0; i < size; i++)
             {
                 int remain = i < size - 1 ? 32 : count % 32;
@@ -362,7 +360,7 @@ namespace Common.Tools
             get
             {
                 int i = 0;
-                int size = stream.Length;
+                int size = stream.Count;
                 // from 0 to last full-used chunk
                 while (i < size - 1)
                 {
@@ -391,7 +389,7 @@ namespace Common.Tools
         {
             get
             {
-                int size = stream.Length;
+                int size = stream.Count;
                 int i = size - 1;
 
                 // last chunk can not be completly used
@@ -423,7 +421,7 @@ namespace Common.Tools
             get
             {
                 int i = 0;
-                int size = stream.Length;
+                int size = stream.Count;
                 // from 0 to last full-used chunk
                 while (i < size - 1)
                 {

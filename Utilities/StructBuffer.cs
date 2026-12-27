@@ -14,19 +14,35 @@ namespace Common
     [DebuggerDisplay("Memory = {ByteSize}, {typeof(T).Name} count = {Count}")]
     public class StructBuffer<T> : IEnumerable<T> where T : unmanaged
     {
-        const int MAXSIZE = 2146435071;
+        public enum ResizeMode
+        {
+            Exactly,
+            NearSquare
+        }
 
-        public int Version { get;private set; } = 0;
+
+        const int MAXSIZE = 2146435071;
+        /// <summary>
+        /// How many resize are called
+        /// </summary>
         public int ResizeCount { get; private set; } = 0;
 
-        const int MinBufferLenght = 1;
         int m_bytecount;
+        /// <summary>
+        /// size of T
+        /// </summary>
         int m_tsize;
+        /// <summary>
+        /// the buffer
+        /// </summary>
         T[] m_buffer;
+
+
+        public ResizeMode resizeMode = ResizeMode.NearSquare;
 
         public T[] Buffer => m_buffer;
 
-        public StructBuffer(int items = 0, int sizeMuliplier = 1, int reduceMultiplier = 1)
+        public StructBuffer(int items = 0)
         {
             m_tsize = Marshal.SizeOf<T>();
             if (items > 0) m_buffer = new T[items];
@@ -61,42 +77,28 @@ namespace Common
             if (startindex < 0 || startindex >= Count) throw new ArgumentOutOfRangeException();
             if (lenght < 0) lenght = Count - startindex;
             writer.WriteUnsafe(m_buffer, startindex, lenght);
-            Version++;
         }
 
-        public int SizeOfType => m_tsize;
-
         /// <summary>
-        /// valid bytes use, always less than <see cref="BufferSize"/><br/>
-        /// It can be truncate if changing the <see cref="BufferSize"/>
-        /// </summary>
-        public int BytesCount => m_bytecount;
-
-        /// <summary>
-        /// number of T element contained, it's <br/>
-        /// <b><see cref="BytesCount"/> / <see cref="m_tsize"/></b>
+        /// number of T element contained<br/>
         /// </summary>
         public int Count
         {
             get => m_bytecount / m_tsize;
-            set
-            {
-                if (value < 0) value = 0;
-                if (value > Count)  EnsureSize(value * m_tsize);
-                if (value < Count) TrimSize(value * m_tsize);
-                m_bytecount = value * m_tsize;
-            }
         }
         /// <summary>
-        /// number of T elements can be containes, it's <br/>
-        /// <b><see cref="ByteSize"/> / <see cref="m_tsize"/></b>
+        /// number of T elements can be containes<br/>
         /// </summary>
         public int Capacity
         {
             get => ByteSize / m_tsize;
-            set { ByteSize = Math.Min(getNearSquare(value * m_tsize), MAXSIZE); }
+            set
+            {
+                if (value < 0) value = 0;
+                if (value > Capacity) ensuresize(value * m_tsize);
+                if (value < Capacity) trimsize(value * m_tsize);
+            }
         }
-
 
         public virtual T this[int index]
         {
@@ -119,7 +121,7 @@ namespace Common
                 if (enumerable is ICollection<T> collection)
                 {
                     length = length < 0 ? collection.Count : Math.Min(length, collection.Count);
-                    EnsureSize(length * m_tsize + m_bytecount);
+                    ensuresize(length * m_tsize + m_bytecount);
                 }
                 foreach(T item in enumerable) Add(item);
             }
@@ -142,7 +144,7 @@ namespace Common
                 if (enumerable is ICollection<K> collection)
                 {
                     length_k = length_k < 0 ? collection.Count : Math.Min(length_k, collection.Count);
-                    EnsureSize(length_k * sizeof_k + m_bytecount);
+                    ensuresize(length_k * sizeof_k + m_bytecount);
                 }
                 foreach (K item in enumerable) AddGeneric(item, sizeof_k);
             }
@@ -158,10 +160,9 @@ namespace Common
             {
                 if (srcCount < 0) srcCount = array.Length - srcOffset;
                 int bytesrequest = (index + srcCount) * m_tsize;
-                EnsureSize(bytesrequest);
+                ensuresize(bytesrequest);
                 System.Buffer.BlockCopy(array, srcOffset * m_tsize, m_buffer, index * m_tsize, srcCount * m_tsize);
                 m_bytecount = Math.Max(m_bytecount, bytesrequest);
-                Version++;
             }
             else
             {
@@ -175,11 +176,9 @@ namespace Common
         public void Set(T value, int index)
         {
             int bytesrequest = (index + 1) * m_tsize;
-            EnsureSize(bytesrequest);
+            ensuresize(bytesrequest);
             m_buffer[index] = value;
             if (bytesrequest > m_bytecount) m_bytecount = bytesrequest;
-
-            Version++;
         }
 
         /// <summary>
@@ -202,7 +201,7 @@ namespace Common
             if (srcCount < 0) srcCount = array.Length - srcOffset;
 
             int bytesrequest = (index_k + srcCount) * sizeof_k;
-            EnsureSize(bytesrequest);
+            ensuresize(bytesrequest);
 
             fixed (T* ptr_dst = m_buffer)
             fixed (K* src = array)
@@ -212,8 +211,6 @@ namespace Common
 
             }
             if (bytesrequest > m_bytecount) m_bytecount = bytesrequest;
-
-            Version++;
         }
         /// <summary>
         /// Set the item to index, resize array if need
@@ -225,15 +222,13 @@ namespace Common
             //int sizeof_k = sizeofK.HasValue ? sizeofK.Value : Marshal.SizeOf<K>();
 
             int bytesrequest = (index_k + 1) * sizeofK;
-            EnsureSize(bytesrequest);
+            ensuresize(bytesrequest);
             fixed (T* ptr = m_buffer)
             {
                 K* ptr_b = (K*)ptr + index_k;
                 *ptr_b = value;
             }
             if (bytesrequest > m_bytecount) m_bytecount = bytesrequest;
-
-            Version++;
         }
 
         /// <summary>
@@ -264,12 +259,14 @@ namespace Common
         /// <summary>
         /// Ensures that the buffer contains enought bytes, if need double the size
         /// </summary>
-        private void EnsureSize(int size)
+        void ensuresize(int size)
         {
             if (ByteSize < size)
             {
                 //estimate new size
-                int newsize = Math.Min(getNearSquare(size), MAXSIZE);
+                int newsize = resizeMode == ResizeMode.NearSquare ?
+                    Math.Min(getNearSquare(size), MAXSIZE) :
+                    Math.Min(size, MAXSIZE);
                 //do resize
                 ByteSize = newsize;
             }
@@ -277,18 +274,20 @@ namespace Common
         /// <summary>
         /// Reduce buffer size
         /// </summary>
-        private void TrimSize(int size)
+        void trimsize(int size)
         {
             if (ByteSize > size)
             {
                 //estimate new size
-                int newsize = Math.Min(getNearSquare(size), MAXSIZE);
+                int newsize = resizeMode == ResizeMode.NearSquare ?
+                    Math.Min(getNearSquare(size), MAXSIZE) :
+                    Math.Min(size, MAXSIZE);
                 //do resize
                 ByteSize = newsize;
             }
         }
 
-        private int getNearSquare(int number)
+        int getNearSquare(int number)
         {
             int n = 1;
             while (n < number) n <<= 1;
@@ -344,7 +343,6 @@ namespace Common
         {
             m_buffer = null;
             m_bytecount = 0;
-            Version++;
         }
     }
 }
