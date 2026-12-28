@@ -23,7 +23,7 @@ namespace Common.Maths
         public object owner;
 
         IndexFormat m_format = IndexFormat.None;
-        StructBuffer<byte> m_buffer;
+        TBuffer<byte> m_buffer;
 
         int min = int.MaxValue;
         int max = int.MinValue;
@@ -44,7 +44,7 @@ namespace Common.Maths
 
         public RawIndices(IndexFormat format = IndexFormat.Index8bit, int capacity = 0)
         {
-            m_buffer = new StructBuffer<byte>(capacity * (int)format);
+            m_buffer = new TBuffer<byte>(capacity * (int)format);
             Format = format;
         }
         public IndexFormat Format

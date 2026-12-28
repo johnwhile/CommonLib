@@ -15,44 +15,41 @@ namespace Common.Tools
     /// ─────► i (W)<br/>
     /// </code>
     /// </summary>
-    public class BitStream : IEnumerable<bool>
+    public class BitArray : IEnumerable<bool>
     {
         const int FULL = unchecked((int)0xffffffff);
         protected int count;
-        //protected int[] stream;
-        
-        protected StructBuffer<int> stream;
-
+        protected TBuffer<int> stream;
 
         /// <summary>
         /// Empty constructor
         /// </summary>
-        private BitStream() : base()
+        private BitArray() : base()
         {
 
         }
 
         /// <summary>
         /// </summary>
-        public BitStream(int count)
+        public BitArray(int count)
         {
             this.count = count;
             //length = (count + 32 - 1) / 32;
             int size = (count - 1) / 32 + 1;
             if (size < 1 || size > int.MaxValue) throw new ArgumentOutOfRangeException("wrong Size");
             //stream = new int[size];
-            stream = new StructBuffer<int>(size);
+            stream = new TBuffer<int>(size);
         }
 
         /// <summary>
         /// Initialize a field using a bitfield, if the stream.lenght &lt; size * 8 the remain bits will be set to 0
         /// </summary>
-        public BitStream(byte[] data) : this(data.Length * 8)
+        public BitArray(byte[] data) : this(data.Length * 8)
         {
             stream.SetGeneric(data, 0, sizeof(byte));
             //MemoryTool.WriteStruct(data, stream, data.Length);
         }
-        public BitStream(IEnumerable<int> data, int offset, int count)
+        public BitArray(IEnumerable<int> data, int offset, int count)
         {
             List<int> ints = new List<int>(data);
 
@@ -124,7 +121,7 @@ namespace Common.Tools
         /// <summary>
         /// Do AND operator for all bits
         /// </summary>
-        public void AND(BitStream data)
+        public void AND(BitArray data)
         {
             int min = Math.Min(stream.Count, data.stream.Count);
             for (int i = 0; i < min; i++) stream[i] = stream[i] & data.stream[i];
@@ -132,7 +129,7 @@ namespace Common.Tools
         /// <summary>
         /// Do OR operator for all bits
         /// </summary>
-        public void OR(BitStream data)
+        public void OR(BitArray data)
         {
             int min = Math.Min(stream.Count, data.stream.Count);
             for (int i = 0; i < min; i++) stream[i] = stream[i] | data.stream[i];
@@ -327,7 +324,7 @@ namespace Common.Tools
         public virtual string ToCompactString() => getbitstring(0, count, true);
 
 
-        public static T Clone<T>(T source) where T : BitStream
+        public static T Clone<T>(T source) where T : BitArray
         {
             T copy = (T)Activator.CreateInstance(typeof(T), true);
             //copy.stream = (int[])source.stream.Clone();
@@ -460,7 +457,7 @@ namespace Common.Tools
     /// ▼<br/>
     /// i(H)<br/></code>
     /// </summary>
-    public class BitStream2 : BitStream
+    public class BitArray2 : BitArray
     {
         int width, height;
         public int Height { get { return height; } }
@@ -470,7 +467,7 @@ namespace Common.Tools
         /// </summary>
         /// <param name="width">colums</param>
         /// <param name="heigth">rows</param>
-        public BitStream2(int width, int heigth)
+        public BitArray2(int width, int heigth)
             : base(width * heigth)
         {
             this.width = width;
@@ -491,9 +488,9 @@ namespace Common.Tools
         /// <summary>
         /// Convert a bitmap to a 2d grid of bit, set '1' when Brightness of pixel less than threshold
         /// </summary>
-        public static BitStream2 FromBitmap(Bitmap map, float threshold = 0.5f)
+        public static BitArray2 FromBitmap(Bitmap map, float threshold = 0.5f)
         {
-            BitStream2 densitymap = new BitStream2(map.Width, map.Height);
+            BitArray2 densitymap = new BitArray2(map.Width, map.Height);
 
             int w = map.Width;
             int h = map.Height;
@@ -561,7 +558,7 @@ namespace Common.Tools
     /// ▼<br/>
     /// i(H)<br/></code>
     /// </summary>
-    public class BitStream3 : BitStream
+    public class BitStream3 : BitArray
     {
         int width, heigth, depth;
         public int Height => heigth;

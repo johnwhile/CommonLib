@@ -29,14 +29,14 @@ namespace Common.Partitions
 
         public QuadVoxelTree quadtree;
         
-        public BitStream2 density;
+        public BitArray2 density;
         public int Width, Height;
 
 
         /// <summary>
         /// Initializes a quadtree using a bit grid
         /// </summary>
-        public VoxelTree2d(BitStream2 density)
+        public VoxelTree2d(BitArray2 density)
         {
             this.density = density;
             Width = density.Width;
@@ -147,7 +147,7 @@ namespace Common.Partitions
         /// <summary>
         /// Initializes a quadtree using a bit grid
         /// </summary>
-        public VoxelTree2d_v1(BitStream2 density) :
+        public VoxelTree2d_v1(BitArray2 density) :
             base(density)
         {
             VoxelInfo densitycase;
@@ -348,7 +348,7 @@ namespace Common.Partitions
         /// <summary>
         /// Initializes a quadtree using a bit grid
         /// </summary>
-        public VoxelTree2d_v2(BitStream2 density) : 
+        public VoxelTree2d_v2(BitArray2 density) : 
             base(density)
         {
             VoxelInfo densitycase;

@@ -13,7 +13,7 @@ namespace Common.Maths
         /// </summary>
         /// <param name="addVertices">true if vertex will be add in the returned mesh</param>
         /// <param name="addTriangles">true if triangles will be add in the returned mesh</param>
-        public TriMesh RemapMesh(BitStream addVertices = null, BitStream addTriangles = null)
+        public TriMesh RemapMesh(BitArray addVertices = null, BitArray addTriangles = null)
         {
             int submeshcount = SubMeshCount;
 
@@ -65,7 +65,7 @@ namespace Common.Maths
             }
             vertCounter--;
 
-            mesh.Vertices = new StructBuffer<Vector3f>(vertCounter);
+            mesh.Vertices = new TBuffer<Vector3f>(vertCounter);
             for (int i = 0; i < vertCounter; i++) mesh.Vertices.Add(default);
 
             for (int i = 0; i < vertexRemap.Length; i++)
@@ -74,7 +74,7 @@ namespace Common.Maths
 
             if (mesh.HasNormals)
             {
-                mesh.Normals = new StructBuffer<Vector3f>(vertCounter);
+                mesh.Normals = new TBuffer<Vector3f>(vertCounter);
                 for (int i = 0; i < vertCounter; i++) mesh.Normals.Add(default);
 
                 for (int i = 0; i < vertexRemap.Length; i++)
@@ -83,7 +83,7 @@ namespace Common.Maths
             }
             if (mesh.HasTexCoords)
             {
-                mesh.TexCoords = new StructBuffer<Vector2f>(vertCounter);
+                mesh.TexCoords = new TBuffer<Vector2f>(vertCounter);
                 for (int i = 0; i < vertCounter; i++) mesh.TexCoords.Add(default(Vector2f));
 
                 for (int i = 0; i < vertexRemap.Length; i++)
@@ -212,14 +212,14 @@ namespace Common.Maths
             mesh.Transform = Matrix4x4f.Identity;
 
             int vcount = file.GetTotalVerticesCount();
-            mesh.Vertices = new StructBuffer<Vector3f>(new Vector3f[vcount]);
+            mesh.Vertices = new TBuffer<Vector3f>(new Vector3f[vcount]);
 
             int tcount = file.GetTotalTexCoordsCount();
             int[] t_map = null;
             if (tcount > 0)
             {
                 if (tcount != vcount) Debugg.Warning("Multy wavefront TexCoords are not exported, will be collapsed to match the Vertices m_count");
-                mesh.TexCoords = new StructBuffer<Vector2f>(new Vector2f[vcount]);
+                mesh.TexCoords = new TBuffer<Vector2f>(new Vector2f[vcount]);
                 t_map = new int[vcount];
             }
 
@@ -230,7 +230,7 @@ namespace Common.Maths
             if (ncount > 0)
             {
                 if (ncount != vcount) Debugg.Warning("Multy wavefront Normals are not exported, will be collapsed to match the Vertices m_count");
-                mesh.Normals = new StructBuffer<Vector3f>(new Vector3f[vcount]);
+                mesh.Normals = new TBuffer<Vector3f>(new Vector3f[vcount]);
                 n_map = new int[vcount];
             }
 
@@ -292,7 +292,7 @@ namespace Common.Maths
             if (Meshes == null) return null;
 
             TriMesh bigOne = new TriMesh();
-            bigOne.Vertices = new StructBuffer<Vector3f>();
+            bigOne.Vertices = new TBuffer<Vector3f>();
 
             foreach (var mesh in Meshes)
             {
@@ -351,12 +351,12 @@ namespace Common.Maths
 
             //build the indices map as bit array because is the best option for memory usage
             (int offset, int max) = Mathelp.GetMinMax(submesh.Indices);
-            BitStream utilsMap = new BitStream(submesh.Indices, offset, max - offset + 1);
+            BitArray utilsMap = new BitArray(submesh.Indices, offset, max - offset + 1);
             int vertsCount = utilsMap.GetOneCount;
 
 
             //build new vertices list with only index found in indices list
-            new_mesh.Vertices = new StructBuffer<Vector3f>(vertsCount);
+            new_mesh.Vertices = new TBuffer<Vector3f>(vertsCount);
 
             foreach (int iv in utilsMap.IndicesList)
             {
@@ -475,7 +475,7 @@ namespace Common.Maths
                 for (int i = 0; i < VerticesCount; i++)
                     normals[i].Normalize();
 
-                Normals = new StructBuffer<Vector3f>(normals);
+                Normals = new TBuffer<Vector3f>(normals);
 
             }
             else
@@ -502,7 +502,7 @@ namespace Common.Maths
 
             if (Topology == Primitive.TriangleList)
             {
-                Tangents = new StructBuffer<Vector4f>(new Vector4f[VerticesCount]);
+                Tangents = new TBuffer<Vector4f>(new Vector4f[VerticesCount]);
                 Vector3f[] tan1 = new Vector3f[VerticesCount];
                 Vector3f[] tan2 = new Vector3f[VerticesCount];
 

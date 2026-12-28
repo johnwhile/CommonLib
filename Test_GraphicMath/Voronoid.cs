@@ -168,7 +168,7 @@ namespace Test_GraphicMath
             sub.AddPrimitive(3, 4, 5);
             sub.AddPrimitive(6, 7, 8);
 
-            tri.Vertices = new StructBuffer<Vector3f>
+            tri.Vertices = new TBuffer<Vector3f>
             {
                 new Vector3f(0, 1, 2),
                 new Vector3f(3, 4, 5),
@@ -181,14 +181,14 @@ namespace Test_GraphicMath
             v.z = 9;
             v.w = 9;
 
-            tri.Normals = new StructBuffer<Vector3f>
+            tri.Normals = new TBuffer<Vector3f>
             {
                 new Vector3f(0, 1, 2),
                 new Vector3f(3, 4, 5),
                 new Vector3f(6, 7, 8)
             };
 
-            tri.TexCoords = new StructBuffer<Vector2f>
+            tri.TexCoords = new TBuffer<Vector2f>
             {
                 new Vector2f(0, 1),
                 new Vector2f(2, 3)

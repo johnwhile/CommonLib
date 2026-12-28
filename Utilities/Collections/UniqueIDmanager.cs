@@ -20,7 +20,7 @@ namespace Common.Tools
         /// </summary>
         public readonly int Capacity = 0;
 
-        BitStream indexfield;
+        BitArray indexfield;
 
         /// <summary>
         /// Using a bitarray with integers, the size in byte of this class is a multiple of 32 indices, example all initialization
@@ -29,7 +29,7 @@ namespace Common.Tools
         public UniqueIndexManager(int Capacity, bool initial)
         {
             this.Capacity = Capacity;
-            indexfield = new BitStream(Capacity);
+            indexfield = new BitArray(Capacity);
         }
 
         /// <summary>

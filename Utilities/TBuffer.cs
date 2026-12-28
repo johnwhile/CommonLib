@@ -2,7 +2,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
 
@@ -11,8 +10,8 @@ namespace Common
     /// <summary>
     /// Manage the struct array.
     /// </summary>
-    [DebuggerDisplay("Memory = {ByteSize}, {typeof(T).Name} count = {Count}")]
-    public class StructBuffer<T> : IEnumerable<T> where T : unmanaged
+    [DebuggerDisplay("Memory = {ByteSize}B, Type = {typeof(T).Name}, Count = {Count}")]
+    public class TBuffer<T> : IEnumerable<T> where T : unmanaged
     {
         public enum ResizeMode
         {
@@ -27,57 +26,50 @@ namespace Common
         /// </summary>
         public int ResizeCount { get; private set; } = 0;
 
-        int m_bytecount;
+        protected int m_bytecount;
         /// <summary>
         /// size of T
         /// </summary>
-        int m_tsize;
+        protected int m_tsize;
         /// <summary>
         /// the buffer
         /// </summary>
-        T[] m_buffer;
+        protected T[] m_buffer;
 
 
         public ResizeMode resizeMode = ResizeMode.NearSquare;
 
-        public T[] Buffer => m_buffer;
-
-        public StructBuffer(int items = 0)
+        public TBuffer()
         {
             m_tsize = Marshal.SizeOf<T>();
-            if (items > 0) m_buffer = new T[items];
             m_bytecount = 0;
         }
 
-        public static StructBuffer<T> CreateBytes(int bytesize = 0)
+        public TBuffer(int items) : this()
         {
-            int sizeoft = Marshal.SizeOf<T>();
-            return new StructBuffer<T>((bytesize + sizeoft - 1) / sizeoft);
+            if (items > 0) m_buffer = new T[items];
+            
         }
 
-        public static StructBuffer<T> Create<K>(IEnumerable<K> enumerable, int offset = 0, int length = -1) where K : unmanaged
-        {
-            StructBuffer<T> instance = new StructBuffer<T>();
-
-            if (typeof(T) == typeof(K)) 
-                instance.AddRange(enumerable as IEnumerable<T>, offset, length);
-            else 
-                instance.AddGenericRange(enumerable, Marshal.SizeOf<K>(), offset, length);
-
-            return instance;
-        }
-
-        public StructBuffer(IEnumerable<T> enumerable) : this(0)
+        public TBuffer(IEnumerable<T> enumerable) : this(0)
         {
             AddRange(enumerable);
         }
 
-        public void Write(BinaryWriter writer, int startindex = 0, int lenght = -1)
+
+        public static TBuffer<T> CreateFrom<K> (IEnumerable<K> enumerable, int offset = 0, int count = -1) where K : unmanaged
         {
-            if (startindex < 0 || startindex >= Count) throw new ArgumentOutOfRangeException();
-            if (lenght < 0) lenght = Count - startindex;
-            writer.WriteUnsafe(m_buffer, startindex, lenght);
+            TBuffer<T> instance = new TBuffer<T>();
+
+            if (typeof(T) == typeof(K))
+                instance.AddRange(enumerable as IEnumerable<T>, offset, count);
+            else
+                instance.AddGenericRange(enumerable, Marshal.SizeOf<K>(), offset, count);
+
+            return instance;
         }
+
+
 
         /// <summary>
         /// number of T element contained<br/>
@@ -123,7 +115,7 @@ namespace Common
                     length = length < 0 ? collection.Count : Math.Min(length, collection.Count);
                     ensuresize(length * m_tsize + m_bytecount);
                 }
-                foreach(T item in enumerable) Add(item);
+                foreach (T item in enumerable) Add(item);
             }
         }
 
@@ -133,7 +125,7 @@ namespace Common
         /// <param name="sizeof_k">must be passed to improve performance</param>
         public void AddGenericRange<K>(IEnumerable<K> enumerable, int sizeof_k = 0, int offset_k = 0, int length_k = -1) where K : unmanaged
         {
-            if (sizeof_k<=0) sizeof_k = Marshal.SizeOf<K>();
+            if (sizeof_k <= 0) sizeof_k = Marshal.SizeOf<K>();
 
             if (enumerable is K[] array)
             {
@@ -161,7 +153,7 @@ namespace Common
                 if (srcCount < 0) srcCount = array.Length - srcOffset;
                 int bytesrequest = (index + srcCount) * m_tsize;
                 ensuresize(bytesrequest);
-                System.Buffer.BlockCopy(array, srcOffset * m_tsize, m_buffer, index * m_tsize, srcCount * m_tsize);
+                Buffer.BlockCopy(array, srcOffset * m_tsize, m_buffer, index * m_tsize, srcCount * m_tsize);
                 m_bytecount = Math.Max(m_bytecount, bytesrequest);
             }
             else
@@ -207,7 +199,7 @@ namespace Common
             fixed (K* src = array)
             {
                 K* dst = (K*)ptr_dst;
-                System.Buffer.MemoryCopy(src + srcOffset, dst + index_k, ByteSize, srcCount * sizeof_k);
+                Buffer.MemoryCopy(src + srcOffset, dst + index_k, ByteSize, srcCount * sizeof_k);
 
             }
             if (bytesrequest > m_bytecount) m_bytecount = bytesrequest;
@@ -330,7 +322,7 @@ namespace Common
             Array.Copy(m_buffer, destination, destination.Length);
         }
 
-        public static implicit operator T[](StructBuffer<T> array) => array.m_buffer;
+        public static implicit operator T[](TBuffer<T> array) => array.m_buffer;
 
         public IEnumerator<T> GetEnumerator()
         {

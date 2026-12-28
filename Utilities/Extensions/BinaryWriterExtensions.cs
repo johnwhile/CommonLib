@@ -124,13 +124,21 @@ namespace Common
             writer.Write(destination);
             handle.Free();
         }
+
+        public static void Write<T>(this BinaryWriter writer, TBuffer<T> buffer, int first = 0, int count = -1) where T : unmanaged
+        {
+            if (first < 0 || first >= buffer.Count) throw new ArgumentOutOfRangeException();
+            if (count < 0) count = buffer.Count - first;
+            writer.WriteUnsafe((T[])buffer, first, count);
+        }
+
         /// <summary>
         /// Using Reflection to extract the private "_items" array from list
         /// </summary>
-        public static void Write<T>(this BinaryWriter writer, List<T> list, int firstindex = 0, int length = -1) where T : unmanaged
+        public static void Write<T>(this BinaryWriter writer, List<T> list, int first = 0, int count = -1) where T : unmanaged
         {
             T[] _items = hackextractlist(list);
-            writer.WriteUnsafe(_items, firstindex, length);
+            writer.WriteUnsafe(_items, first, count);
         }
         public static void Write<T>(this BinaryWriter writer, IEnumerable<T> enumerable) where T : unmanaged
         {

@@ -46,13 +46,13 @@ namespace Common.Maths
         /// <summary>
         /// Vertices list in local world, can't be empty. Other attributes must have the same size
         /// </summary
-        public StructBuffer<Vector3f> Vertices;
-        public StructBuffer<Vector2f> TexCoords;
-        public StructBuffer<Vector3f> Normals;
-        public StructBuffer<Color4b> Colors;
-        public StructBuffer<Vector4f> Tangents;
-        public StructBuffer<Vector4b> BoneIds;
-        public StructBuffer<Vector4b> BoneWeights;
+        public TBuffer<Vector3f> Vertices;
+        public TBuffer<Vector2f> TexCoords;
+        public TBuffer<Vector3f> Normals;
+        public TBuffer<Color4b> Colors;
+        public TBuffer<Vector4f> Tangents;
+        public TBuffer<Vector4b> BoneIds;
+        public TBuffer<Vector4b> BoneWeights;
 
         public int VerticesCount => Vertices?.Count ?? 0;
         public bool HasNormals => Normals?.Count > 0;
@@ -82,7 +82,7 @@ namespace Common.Maths
             int offset = VerticesCount;
 
             if (SubMeshes == null) SubMeshes = new List<SubMesh>(mesh.SubMeshes.Count);
-            if (Vertices == null) Vertices = new StructBuffer<Vector3f>(mesh.VerticesCount);
+            if (Vertices == null) Vertices = new TBuffer<Vector3f>(mesh.VerticesCount);
 
             foreach (var sub in mesh.SubMeshes)
             {
@@ -101,24 +101,24 @@ namespace Common.Maths
             var mesh = new TriMesh(Topology, Name);
 
             if (VerticesCount > 0)
-                mesh.Vertices = new StructBuffer<Vector3f>(Vertices);
+                mesh.Vertices = new TBuffer<Vector3f>(Vertices);
 
             if (HasNormals)
-                mesh.Normals = new StructBuffer<Vector3f>(Normals);
+                mesh.Normals = new TBuffer<Vector3f>(Normals);
 
             if (HasTexCoords)
-                mesh.TexCoords = new StructBuffer<Vector2f>(TexCoords);
+                mesh.TexCoords = new TBuffer<Vector2f>(TexCoords);
 
             if (HasColors)
-                mesh.Colors = new StructBuffer<Color4b>(Colors);
+                mesh.Colors = new TBuffer<Color4b>(Colors);
 
             if (HasTangents)
-                mesh.Tangents = new StructBuffer<Vector4f>(Tangents);
+                mesh.Tangents = new TBuffer<Vector4f>(Tangents);
 
             if (HasSkins)
             {
-                mesh.BoneIds = new StructBuffer<Vector4b>(BoneIds);
-                mesh.BoneWeights = new StructBuffer<Vector4b>(BoneWeights);
+                mesh.BoneIds = new TBuffer<Vector4b>(BoneIds);
+                mesh.BoneWeights = new TBuffer<Vector4b>(BoneWeights);
             }
 
 
@@ -173,13 +173,13 @@ namespace Common.Maths
             
             //tangents
             if (Version.Major<2)
-                Tangents = new StructBuffer<Vector4f>(reader.ReadUnsafe<Vector4f>(reader.ReadInt32()));
+                Tangents = new TBuffer<Vector4f>(reader.ReadUnsafe<Vector4f>(reader.ReadInt32()));
             else
                 Tangents = Packer.ReadTangents(reader);
            
             //bones
-            BoneIds = new StructBuffer<Vector4b>(reader.ReadUnsafe<Vector4b>(reader.ReadInt32()));
-            BoneWeights = new StructBuffer<Vector4b>(reader.ReadUnsafe<Vector4b>(reader.ReadInt32()));
+            BoneIds = new TBuffer<Vector4b>(reader.ReadUnsafe<Vector4b>(reader.ReadInt32()));
+            BoneWeights = new TBuffer<Vector4b>(reader.ReadUnsafe<Vector4b>(reader.ReadInt32()));
             
 
             long end = reader.BaseStream.Position;
@@ -245,9 +245,9 @@ namespace Common.Maths
             if (HasSkins)
             {
                 writer.Write(BoneIds.Count);
-                BoneIds.Write(writer);
+                writer.Write(BoneIds);
                 writer.Write(BoneWeights.Count);
-                BoneWeights.Write(writer);
+                writer.Write(BoneWeights);
             }
             else
             {

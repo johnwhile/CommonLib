@@ -9,14 +9,14 @@ namespace Common.Maths.Geometries2D
     public class Polygon2d : Manifold
     {
         Pen pen;
-        StructBuffer<Vector2f> verts;
+        TBuffer<Vector2f> verts;
 
         public int VertsCount => verts.Count;
 
 
         public Polygon2d(int vertCapacity = 0, int triCapacity = 0) : base(vertCapacity, triCapacity)
         {
-            verts = new StructBuffer<Vector2f>(vertCapacity);
+            verts = new TBuffer<Vector2f>(vertCapacity);
             pen = new Pen(Brushes.LightBlue, 4);
         }
 

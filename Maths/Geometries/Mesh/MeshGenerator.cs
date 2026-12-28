@@ -11,7 +11,7 @@ namespace Common.Maths
         public static TriMesh AxisLine()
         {
             TriMesh obj = new TriMesh(Primitive.LineList, "Axis");
-            obj.Vertices = new StructBuffer<Vector3f>()
+            obj.Vertices = new TBuffer<Vector3f>()
             {
                 Vector3f.Zero,
                 Vector3f.UnitX,
@@ -20,7 +20,7 @@ namespace Common.Maths
                 Vector3f.Zero,
                 Vector3f.UnitZ
             };
-            obj.Colors = new StructBuffer<Color4b>()
+            obj.Colors = new TBuffer<Color4b>()
             {
                 Color4b.Red,
                 Color4b.Red,
@@ -49,7 +49,7 @@ namespace Common.Maths
             float d_theta = Mathelp.Rad360 / vertical;
             float d_phi = Mathelp.Rad180 / (horizontal - 1);
 
-            sphere.Vertices = new StructBuffer<Vector3f>(horizontal * vertical);
+            sphere.Vertices = new TBuffer<Vector3f>(horizontal * vertical);
 
             //use 32bit to increase if necessary 
             var submesh = sphere.AddSubMesh(horizontal * vertical * 3);
@@ -203,7 +203,7 @@ namespace Common.Maths
                     break;
             }
 
-            icosahedron.Vertices = StructBuffer<Vector3f>.Create(vertices);
+            icosahedron.Vertices = TBuffer<Vector3f>.CreateFrom(vertices);
             var submesh = icosahedron.AddSubMesh();
             submesh.Indices.AddRange(indices);
 
@@ -230,7 +230,7 @@ namespace Common.Maths
                 Vector3f.UnitY * radius
             };
 
-            mesh.Vertices = new StructBuffer<Vector3f>(vertices);
+            mesh.Vertices = new TBuffer<Vector3f>(vertices);
 
             var submesh = mesh.AddSubMesh();
             submesh.Indices.AddRange(new int[]

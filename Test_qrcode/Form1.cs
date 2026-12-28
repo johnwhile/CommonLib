@@ -34,9 +34,9 @@ namespace Test_qrcode
             for(int i = 0; i< qr.Matrix.Height; i++)
                 for(int j=0;j< qr.Matrix.Width;j++)
                 {
-                    e.Graphics.DrawRectangle(Pens.LightGray, i * size, j * size, size, size);
+                    e.Graphics.DrawRectangle(Pens.LightGray, j * size, i * size, size, size);
                     if (qr.Matrix[i,j])
-                        e.Graphics.FillRectangle(Brushes.Black, i * size, j * size, size, size);
+                        e.Graphics.FillRectangle(Brushes.Black, j * size, i * size, size, size);
                 }
 
 

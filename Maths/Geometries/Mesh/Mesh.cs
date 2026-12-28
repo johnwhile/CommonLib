@@ -325,7 +325,7 @@ namespace Common.Maths
             /// <summary>
             /// specified for a vector3 list
             /// </summary>
-            public static StructBuffer<Vector3f> ReadVertices(BinaryReader reader)
+            public static TBuffer<Vector3f> ReadVertices(BinaryReader reader)
             {
                 int count = reader.ReadInt32();
                 if (count < 1) return null;
@@ -336,7 +336,7 @@ namespace Common.Maths
                     BoundingBoxMinMax bound = new BoundingBoxMinMax(reader);
                     Vector3f size = bound.Size;
 
-                    StructBuffer<Vector3f> list = new StructBuffer<Vector3f>(count);
+                    TBuffer<Vector3f> list = new TBuffer<Vector3f>(count);
                     for (int i = 0; i < count; i++)
                     {
                         Vector3f v = new VectorHalf3(reader);
@@ -347,13 +347,13 @@ namespace Common.Maths
                 }
                 else
                 {
-                    return new StructBuffer<Vector3f>(reader.ReadUnsafe<Vector3f>(count));
+                    return new TBuffer<Vector3f>(reader.ReadUnsafe<Vector3f>(count));
                 }
             }
             /// <summary>
             /// specified for a vector2 uv
             /// </summary>
-            public static StructBuffer<Vector2f> ReadTexCoords(BinaryReader reader)
+            public static TBuffer<Vector2f> ReadTexCoords(BinaryReader reader)
             {
                 int count = reader.ReadInt32();
                 if (count < 1) return null;
@@ -361,7 +361,7 @@ namespace Common.Maths
 
                 if (comp == CompressionTexCoord.HalfFloat)
                 {
-                    StructBuffer<Vector2f> list = new StructBuffer<Vector2f>(count);
+                    TBuffer<Vector2f> list = new TBuffer<Vector2f>(count);
 
                     AABRminmax bound = new AABRminmax(reader);
                     Vector2f size = bound.Size;
@@ -375,18 +375,18 @@ namespace Common.Maths
 
                     return list;
                 }
-                else return new StructBuffer<Vector2f>(reader.ReadUnsafe<Vector2f>(count));
+                else return new TBuffer<Vector2f>(reader.ReadUnsafe<Vector2f>(count));
             }
             /// <summary>
             /// specified for a vector3 normalized vector
             /// </summary>
-            public static StructBuffer<Vector3f> ReadNormals(BinaryReader reader)
+            public static TBuffer<Vector3f> ReadNormals(BinaryReader reader)
             {
                 int count = reader.ReadInt32();
                 if (count < 1) return null;
                 var comp = (CompressionNormals)reader.ReadByte();
 
-                StructBuffer<Vector3f> array = new StructBuffer<Vector3f>(count);
+                TBuffer<Vector3f> array = new TBuffer<Vector3f>(count);
 
                 switch (comp)
                 {
@@ -408,13 +408,13 @@ namespace Common.Maths
             /// <summary>
             /// specified for rgba
             /// </summary>
-            public static StructBuffer<Color4b> ReadColors(BinaryReader reader)
+            public static TBuffer<Color4b> ReadColors(BinaryReader reader)
             {
                 int count = reader.ReadInt32();
                 if (count < 1) return null;
                 var comp = (CompressionColor)reader.ReadByte();
 
-                StructBuffer<Color4b> array = new StructBuffer<Color4b>(count);
+                TBuffer<Color4b> array = new TBuffer<Color4b>(count);
 
                 switch (comp)
                 {
@@ -430,13 +430,13 @@ namespace Common.Maths
             }
 
 
-            public static StructBuffer<Vector4f> ReadTangents(BinaryReader reader)
+            public static TBuffer<Vector4f> ReadTangents(BinaryReader reader)
             {
                 int count = reader.ReadInt32();
                 if (count < 1) return null;
                 var comp = (CompressionTangents)reader.ReadByte();
 
-                StructBuffer<Vector4f> array = new StructBuffer<Vector4f>(count);
+                TBuffer<Vector4f> array = new TBuffer<Vector4f>(count);
 
                 switch(comp)
                 {

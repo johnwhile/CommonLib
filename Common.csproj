@@ -116,7 +116,7 @@
     <Compile Include="Maths\Geometries\Mesh\Compression.cs" />
     <Compile Include="Maths\Geometries\Mesh\TriMesh.cs" />
     <Compile Include="QRCode\QRCode.cs" />
-    <Compile Include="Utilities\Collections\BitStream.cs" />
+    <Compile Include="Utilities\Collections\BitArray.cs" />
     <Compile Include="Utilities\StructBufferChunked.cs" />
     <Compile Include="Fonts\SystemFont.cs" />
     <Compile Include="Graphics\BitmapTool.cs" />
@@ -132,7 +132,7 @@
     <Compile Include="Maths\Geometries\Mesh\SubMesh.methods.cs" />
     <Compile Include="Maths\Structs\VectorDouble2.cs" />
     <Compile Include="Maths\Vector.cs" />
-    <Compile Include="Utilities\StructBuffer.cs" />
+    <Compile Include="Utilities\TBuffer.cs" />
     <Compile Include="DArray.cs" />
     <Compile Include="IO\Wavefront\WavefontReader.cs" />
     <Compile Include="Maths\Geometries\Mesh\MeshGenerator.cs" />

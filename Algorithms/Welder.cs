@@ -117,7 +117,7 @@ namespace Common.Tools
         /// <summary>
         /// Mark vertex as welded
         /// </summary>
-        BitArray marked;
+        System.Collections.BitArray marked;
         /// <summary>
         /// debug information about optimization respect the brutal force approach
         /// </summary>
@@ -161,7 +161,7 @@ namespace Common.Tools
             //groups = new Dictionary<int, Group>();
             groups = new Dictionary<int, List<int>>();
 
-            marked = new BitArray(count, false);
+            marked = new System.Collections.BitArray(count, false);
             next = new int[count];
             for (int i = 0; i < count; i++) next[i] = STOP;
             vertices = verts;

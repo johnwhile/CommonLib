@@ -7,17 +7,17 @@ namespace Common.Maths
     /// </summary>
     public class Manifold
     {
-        protected StructBuffer<Triangle> triangles;
-        protected StructBuffer<Edge> edges;
-        protected StructBuffer<Vertex> vertices;
+        protected TBuffer<Triangle> triangles;
+        protected TBuffer<Edge> edges;
+        protected TBuffer<Vertex> vertices;
 
         protected Dictionary<int, int> edges_hash;
 
         public Manifold(int vertCapacity, int triCapacity)
         {
 
-            triangles = new StructBuffer<Triangle>(triCapacity);
-            edges = new StructBuffer<Edge>(0);
+            triangles = new TBuffer<Triangle>(triCapacity);
+            edges = new TBuffer<Edge>(0);
             edges_hash = new Dictionary<int, int>(0);
         }
 
