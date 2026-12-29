@@ -17,29 +17,41 @@ namespace Test_qrcode
     public partial class Form1 : Form
     {
         QRCode qr;
-
+        SolidBrush color;
         public Form1()
         {
             InitializeComponent();
 
-            qr = new QRCode(1);
-
-            Debug.WriteLine(qr.Matrix.ToExtendedString());
+            qr = new QRCode(3);
+            color = new SolidBrush(Color.White);
+            //Debug.WriteLine(qr.Matrix.ToExtendedString());
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             int size = 20;
-            for(int i = 0; i< qr.Matrix.Height; i++)
-                for(int j=0;j< qr.Matrix.Width;j++)
+
+            int Dim = qr.Dim;
+
+            for (int i = 0; i < Dim; i++)
+                for (int j = 0; j < Dim; j++)
+                    e.Graphics.DrawRectangle(Pens.LightGray, (j + 1) * size, (i + 1) * size, size, size);
+
+
+            for (int i = 0; i < Dim; i++)
+                for (int j = 0; j < Dim; j++)
                 {
-                    e.Graphics.DrawRectangle(Pens.LightGray, j * size, i * size, size, size);
-                    if (qr.Matrix[i,j])
-                        e.Graphics.FillRectangle(Brushes.Black, j * size, i * size, size, size);
+                    if (qr.drawed[i, j])
+                        e.Graphics.FillRectangle(Brushes.Blue, (j + 1) * size, (i + 1) * size, size, size);
+                    if (qr.matrix[i, j])
+                        e.Graphics.FillRectangle(Brushes.Black, (j + 1) * size, (i + 1) * size, size, size);
                 }
 
-
+            for (int i = 0; i < Dim; i++)
+                e.Graphics.DrawString(i.ToString(), SystemFonts.DefaultFont, Brushes.Blue, 0, (i + 1) * size+2);
+            for (int j = 0; j < Dim; j++)
+                e.Graphics.DrawString(j.ToString(), SystemFonts.DefaultFont, Brushes.Blue, (j + 1) * size+2, 0);
 
             //e.Graphics.DrawImage(map, 0, 0);
 

@@ -1,8 +1,12 @@
 ﻿using Common;
 using Common.Tools;
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq.Expressions;
 using System.Threading.Tasks;
+using System.Windows.Forms;
+using System.Xml;
 
 namespace Common.QRCode
 {
@@ -46,20 +50,23 @@ namespace Common.QRCode
 
     public class QRCode
     {
-        public delegate bool MaskPatternDelegate(int i, int j);
+        public MaskPattern MaskPatternLevel = MaskPattern.Four;
+        public ErrorCorrection ErrorCorrectionLevel = ErrorCorrection.L;
 
+        //public readonly BitArray2 Matrix;
+        public readonly bool[,] matrix;
+        public readonly bool[,] drawed;
+        public readonly int Dim = 0;
+        public readonly int Version = 0;
+        #region Constants
         public const int MinVersion = 1;
         public const int MaxVersion = 40;
 
-        public static int GetDimension(int version) => 21 + (version - 1) * 4;
-        public static readonly char[] Numeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
-        public static readonly char[] Alphabet = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', ' ', '$', '%', '*', '+', '-', '.', '/', ':' };
-        private static readonly BitArray2 FindPattern;
-        
-        public readonly BitArray2 Matrix;
+        static readonly char[] Numeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
+        static readonly char[] Alphabet = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', ' ', '$', '%', '*', '+', '-', '.', '/', ':' };
 
-
-        MaskPatternDelegate[] MaskPatterns = new MaskPatternDelegate[]
+        delegate bool MaskPatternDelegate(int i, int j);
+        static readonly MaskPatternDelegate[] MaskPatterns = new MaskPatternDelegate[]
         {
             new MaskPatternDelegate((i,j)=> (i+j)%2 == 0),
             new MaskPatternDelegate((i,j)=> i%2 == 0),
@@ -75,7 +82,7 @@ namespace Common.QRCode
         /// (15 bit) mash 0x7FFF<br/>
         /// 32 precomputed data
         /// </summary>
-        public int[] FormatInformationStrings = new int[]
+        static readonly int[] FormatInformationStrings = new int[]
         {
             0b_101010000010010, //M0
             0b_101000100100101,
@@ -111,7 +118,6 @@ namespace Common.QRCode
             0b_010101111101101, //Q7
         };
 
-
         /// <summary>
         /// The size of a QR code is represented by a number called the version number.
         /// Codes that are version 7 and larger must include two 6x3 rectangular blocks
@@ -121,10 +127,9 @@ namespace Common.QRCode
         /// use version 0  as mask (0x3FFFF)<br/>
         /// valid from version 7 to 40
         /// </summary>
-        public int[] VersionInformationStrings = new int[]
+        static readonly int[] VersionInformationStrings = new int[]
         {
-            0b_111111111111111111,
-            0,0,0,0,0,
+            0b_111111111111111111,0,0,0,0,0,
             0b_000111110010010100, //V7
             0b_001000010110111100,
             0b_001001101010011001,
@@ -160,51 +165,112 @@ namespace Common.QRCode
             0b_100111010101000001,
             0b_101000110001101001//v40
         };
+        #endregion
 
 
-
-
-
-
-
-
-
-        public MaskPattern MaskPatternLevel = MaskPattern.Four;
-
-        public ErrorCorrection ErrorCorrectionLevel = ErrorCorrection.L;
-
-        static QRCode()
+        static readonly byte[,] AlignmentPatternLocations = new byte[,]
         {
+            { 0, 0, 0, 0, 0, 0, 0},
+            { 6,18, 0, 0, 0, 0, 0},
+            { 6,22, 0, 0, 0, 0, 0},
+            { 6,26, 0, 0, 0, 0, 0},
+            { 6,30, 0, 0, 0, 0, 0},
+            { 6,34, 0, 0, 0, 0, 0},
+            { 6,22,38, 0, 0, 0, 0},
+            { 6,24,42, 0, 0, 0, 0},
+            { 6,26,46, 0, 0, 0, 0},
+            { 6,28,50, 0, 0, 0, 0},
+            { 6,30,54, 0, 0, 0, 0},
+            { 6,32,58, 0, 0, 0, 0},
+            { 6,34,62, 0, 0, 0, 0},
+            { 6,26,46,66, 0, 0, 0},
+            { 6,26,48,70, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0},
+            { 6, 0, 0, 0, 0, 0, 0}
+/*
+QR Version 16   6   26  50  74
+QR Version 17   6   30  54  78
+QR Version 18   6   30  56  82
+QR Version 19   6   30  58  86
+QR Version 20   6   34  62  90
+QR Version 21   6   28  50  72  94
+QR Version 22   6   26  50  74  98
+QR Version 23   6   30  54  78  102
+QR Version 24   6   28  54  80  106
+QR Version 25   6   32  58  84  110
+QR Version 26   6   30  58  86  114
+QR Version 27   6   34  62  90  118
+QR Version 28   6   26  50  74  98  122
+QR Version 29   6   30  54  78  102 126
+QR Version 30   6   26  52  78  104 130
+QR Version 31   6   30  56  82  108 134
+QR Version 32   6   34  60  86  112 138
+QR Version 33   6   30  58  86  114 142
+QR Version 34   6   34  62  90  118 146
+QR Version 35   6   30  54  78  102 126 150
+QR Version 36   6   24  50  76  102 128 154
+QR Version 37   6   28  54  80  106 132 158
+QR Version 38   6   32  58  84  110 136 162
+QR Version 39   6   26  54  82  110 138 166
+QR Version 40   6   30  58  86  114 142 170
+*/
+        };
 
 
+        public bool this[int i, int j]
+        {
+            get => matrix[i, j];
+            set { matrix[i, j] = value; drawed[i, j] = true; }
         }
 
 
-        void Draw8BitRow(int ioffset, int joffset, byte stream)
+        /// <summary>
+        /// version, from <see cref="MinVersion"/> 1 to <see cref="MaxVersion"/> 40
+        /// </summary>
+        /// <param name="version"></param>
+        public QRCode(int version)
         {
-            for (int j = 7; j>=0; j--)
-            {
-                bool bit = (stream & (1 << j)) > 0;
-                Matrix[ioffset, joffset + 7 - j] = bit;
-            }
+            Version = version;
+            Dim = GetDimension(version);
+            //15bit
+            ushort formatstring = (ushort)(GetFormatInformationString(ErrorCorrection.L, MaskPattern.Four) & 0x3FFFF);
+
+            matrix = new bool[Dim, Dim];
+            drawed = new bool[Dim, Dim];
+
+            DrawFinderPattern(0, 0);
+            DrawFinderPattern(0, Dim - 7);
+            DrawFinderPattern(Dim - 7, 0);
+            DrawSeparators();
+            DrawTimingPatterns();
+            DrawDarkModule();
+            DrawAlignmentPatterns();
+
+            if (version<7)
+                DrawFormatStringSub7(formatstring);
+            else
+                DrawFormatStringOver7(formatstring);
         }
 
-
-        void DrawMaskPattern(int pattern)
-        {
-            for (int i=0;i<Matrix.Height;i++)
-                for(int j=0;j<Matrix.Width;j++)
-                    Matrix[i, j] = MaskPatterns[pattern](i, j);
-        }
-
-
-
+        #region static functions
         /// <summary>
         /// </summary>
         /// <param name="errorLevel">2 bit</param>
         /// <param name="maskPattern">3 bit</param>
         byte GetFiveBitFormat(ErrorCorrection errorLevel, MaskPattern maskPattern) => (byte)(((byte)errorLevel & 3) << 3 | ((byte)maskPattern & 7));
-        
         ushort GetFormatInformationString(ErrorCorrection errorLevel, MaskPattern maskPattern)
         {
             ushort Polynomial_FS = 0b_10100110111;
@@ -224,88 +290,103 @@ namespace Common.QRCode
 
             return (ushort)(FormatInformationStrings[fivebit] & 0x3FFFF);
         }
-
-        /// <summary>
-        /// version, from <see cref="MinVersion"/> 1 to <see cref="MaxVersion"/> 40
-        /// </summary>
-        /// <param name="version"></param>
-        public QRCode(int version)
+        int GetDimension(int version) => 21 + (version - 1) * 4;
+        void DrawRow(byte bits, int count, int ioffset, int joffset)
         {
-            int D = GetDimension(version);
-            Matrix = new BitArray2(D, D);
-            //----------------------------------
-            //     Draw Finder Patterns
-            //----------------------------------
-            int d = D - 8;
-            
-            //top left
-            Draw8BitRow(0, 0, 0b_11111110);
-            Draw8BitRow(1, 0, 0b_10000010);
-            Draw8BitRow(2, 0, 0b_10111010);
-            Draw8BitRow(3, 0, 0b_10111010);
-            Draw8BitRow(4, 0, 0b_10111010);
-            Draw8BitRow(5, 0, 0b_10000010);
-            Draw8BitRow(6, 0, 0b_11111110);
-            Draw8BitRow(7, 0, 0b_00000000);
+            for (int k = count - 1; k >= 0; k--)
+                this[ioffset, joffset + count - 1 - k] = (bits & (1 << k)) > 0;
+            ioffset++;
+        }
 
-            //top right
-            Draw8BitRow(0, d, 0b_01111111);
-            Draw8BitRow(1, d, 0b_01000001);
-            Draw8BitRow(2, d, 0b_01011101);
-            Draw8BitRow(3, d, 0b_01011101);
-            Draw8BitRow(4, d, 0b_01011101);
-            Draw8BitRow(5, d, 0b_01000001);
-            Draw8BitRow(6, d, 0b_01111111);
-            Draw8BitRow(7, d, 0b_00000000);
+        void DrawFinderPattern(int i, int j)
+        {
+            DrawRow(0b_1111111, 7, i++, j);
+            DrawRow(0b_1000001, 7, i++, j);
+            DrawRow(0b_1011101, 7, i++, j);
+            DrawRow(0b_1011101, 7, i++, j);
+            DrawRow(0b_1011101, 7, i++, j);
+            DrawRow(0b_1000001, 7, i++, j);
+            DrawRow(0b_1111111, 7, i++, j);
+        }
 
-            //bottom left
-            Draw8BitRow(d + 0, 0, 0b_00000000);
-            Draw8BitRow(d + 1, 0, 0b_11111110);
-            Draw8BitRow(d + 2, 0, 0b_10000010);
-            Draw8BitRow(d + 3, 0, 0b_10111010);
-            Draw8BitRow(d + 4, 0, 0b_10111010);
-            Draw8BitRow(d + 5, 0, 0b_10111010);
-            Draw8BitRow(d + 6, 0, 0b_10000010);
-            Draw8BitRow(d + 7, 0, 0b_11111110);
-            
+        void DrawAlignmentPatterns()
+        {
+            int v = Version - 1;
+            int last = 0;
+            while (AlignmentPatternLocations[v, last] > 0) last++;
+            last--;
 
-            //----------------------------------
-            //     DrawFinderPatterns
-            //----------------------------------
+            for (int i = 0; i <= last; i++)
+                for (int j = 0; j <= last; j++)
+                {
+                    //avoid overlap
+                    if (i == 0 && j == 0) continue;
+                    if (i == 0 && j == last) continue;
+                    if (i == last && j == 0) continue;
 
-            //top linea tratteggiata
-            for (int j = 8; j < d; j += 2) Matrix[6, j] = true;
-            //left linea tratteggiata
-            for (int i = 8; i < d; i += 2) Matrix[i, 6] = true;
 
-            Matrix[D - 8, 8] = true;
-
-            //----------------------------------
-            //     Draw Format String
-            //----------------------------------
-            //15bit
-            int formatstring = GetFormatInformationString(ErrorCorrection.L, MaskPattern.Four) & 0x3FFFF;
-
-            int k = 0;
-            bool consume(int m) => (formatstring & (1 << m)) > 0;
-            Matrix[0, 8] = Matrix[8, D - 1] = consume(k++);
-            Matrix[1, 8] = Matrix[8, D - 2] = consume(k++);
-            Matrix[2, 8] = Matrix[8, D - 3] = consume(k++);
-            Matrix[3, 8] = Matrix[8, D - 4] = consume(k++);
-            Matrix[4, 8] = Matrix[8, D - 5] = consume(k++);
-            Matrix[5, 8] = Matrix[8, D - 6] = consume(k++);
-            Matrix[7, 8] = Matrix[8, D - 7] = consume(k++);
-            Matrix[8, 8] = Matrix[8, D - 8] = consume(k++);
-            Matrix[8, 7] = Matrix[D - 7, 8] = consume(k++);
-            Matrix[8, 5] = Matrix[D - 6, 8] = consume(k++);
-            Matrix[8, 4] = Matrix[D - 5, 8] = consume(k++);
-            Matrix[8, 3] = Matrix[D - 4, 8] = consume(k++);
-            Matrix[8, 2] = Matrix[D - 3, 8] = consume(k++);
-            Matrix[8, 1] = Matrix[D - 2, 8] = consume(k++);
-            Matrix[8, 0] = Matrix[D - 1, 8] = consume(k++);
-
+                    int ci = AlignmentPatternLocations[v, i];
+                    int cj = AlignmentPatternLocations[v, j];
+                    DrawAlignmentPattern(ci, cj);
+                }
         }
 
 
+        void DrawAlignmentPattern(int ci, int cj)
+        {
+            this[ci, cj] = true;
+            ci -= 2;
+            cj -= 2;
+            for (int k = 0; k < 5; k++)
+                this[ci + k, cj] = this[ci + k, cj + 4] =
+                this[ci, cj + k] = this[ci + 4, cj + k] = true;
+        }
+        void DrawSeparators()
+        {
+            for (int k = 0; k < 8; k++) 
+                this[k, 7] = this[Dim - 8 + k, 7] = this[k, Dim - 8] = 
+                this[7, k] = this[7, Dim - 8 + k] = this[Dim - 8, k] = false;
+        }
+        void DrawTimingPatterns()
+        {
+            bool bit = true;
+            for (int k = 8; k < Dim - 8; k++, bit = !bit)
+                this[6, k] = this[k, 6] = bit;
+        }
+        void DrawDarkModule()
+        {
+            this[Dim - 8, 8] = true;
+        }
+        void DrawFormatStringSub7(ushort fstring)
+        {
+            int k = 0;
+            bool consume(int m) => (fstring & (1 << m)) > 0;
+            this[0, 8] = this[8, Dim - 1] = consume(k++);
+            this[1, 8] = this[8, Dim - 2] = consume(k++);
+            this[2, 8] = this[8, Dim - 3] = consume(k++);
+            this[3, 8] = this[8, Dim - 4] = consume(k++);
+            this[4, 8] = this[8, Dim - 5] = consume(k++);
+            this[5, 8] = this[8, Dim - 6] = consume(k++);
+            this[7, 8] = this[8, Dim - 7] = consume(k++);
+            this[8, 8] = this[8, Dim - 8] = consume(k++);
+            this[8, 7] = this[Dim - 7, 8] = consume(k++);
+            this[8, 5] = this[Dim - 6, 8] = consume(k++);
+            this[8, 4] = this[Dim - 5, 8] = consume(k++);
+            this[8, 3] = this[Dim - 4, 8] = consume(k++);
+            this[8, 2] = this[Dim - 3, 8] = consume(k++);
+            this[8, 1] = this[Dim - 2, 8] = consume(k++);
+            this[8, 0] = this[Dim - 1, 8] = consume(k++);
+        }
+        void DrawFormatStringOver7(ushort fstring)
+        {
+        }
+        
+        void DrawMaskPattern(int pattern)
+        {
+            for (int i = 0; i < Dim; i++)
+                for (int j = 0; j < Dim; j++)
+                    this[i, j] = MaskPatterns[pattern](i, j);
+        }
+        #endregion
     }
 }
