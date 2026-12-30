@@ -4,9 +4,12 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Xml;
+using static System.Windows.Forms.VisualStyles.VisualStyleElement.ProgressBar;
 
 namespace Common.QRCode
 {
@@ -48,14 +51,54 @@ namespace Common.QRCode
         Seven
     }
 
+
+    /// <summary>
+    /// </summary>
+    public class QRMatrix
+    {
+        public readonly int Dim = 0;
+
+        int[] bitsBuffer;
+        int[] usedBuffer;
+
+        public QRMatrix(int dim)
+        {
+            Dim = dim;
+            int t_size = Marshal.SizeOf<int>();
+            int size = (dim * dim + t_size - 1) / t_size;
+            bitsBuffer = new int[size];
+            usedBuffer = new int[size];
+        }
+
+        bool get(int[] buffer, int bit) => get(buffer, bit / 32, bit % 32);
+        void set(int[] buffer, int bit, bool value) => set(buffer, bit / 32, bit % 32, value);
+        bool get(int[] buffer, int chuck, int offset) => (buffer[chuck] & (1 << offset)) != 0;
+        void set(int[] buffer, int chuck, int offset, bool value)
+        {
+            if (value) buffer[chuck] |= 1 << offset;
+            else buffer[chuck] &= ~(1 << offset);
+        }
+
+        /// <summary>
+        /// Get White or Black module
+        /// </summary>
+        public bool this[int i, int j]
+        {
+            get => get(bitsBuffer, i * Dim + j);
+            set => set(bitsBuffer, i * Dim + j, value);
+
+        }
+        public void MarkUsed(int i, int j, bool isused = true) => set(usedBuffer, i * Dim + j, isused);
+        public bool IsUsed(int i, int j) => get(usedBuffer, i * Dim + j);
+    }
+
     public class QRCode
     {
         public MaskPattern MaskPatternLevel = MaskPattern.Four;
         public ErrorCorrection ErrorCorrectionLevel = ErrorCorrection.L;
 
-        //public readonly BitArray2 Matrix;
-        public readonly bool[,] matrix;
-        public readonly bool[,] drawed;
+        public readonly QRMatrix matrix;
+
         public readonly int Dim = 0;
         public readonly int Version = 0;
         #region Constants
@@ -229,13 +272,10 @@ QR Version 40   6   30  58  86  114 142 170
 */
         };
 
-
         public bool this[int i, int j]
         {
             get => matrix[i, j];
-            set { matrix[i, j] = value; drawed[i, j] = true; }
         }
-
 
         /// <summary>
         /// version, from <see cref="MinVersion"/> 1 to <see cref="MaxVersion"/> 40
@@ -248,13 +288,13 @@ QR Version 40   6   30  58  86  114 142 170
             //15bit
             ushort formatstring = (ushort)(GetFormatInformationString(ErrorCorrection.L, MaskPattern.Four) & 0x3FFFF);
 
-            matrix = new bool[Dim, Dim];
-            drawed = new bool[Dim, Dim];
+            matrix = new QRMatrix(Dim);
+
 
             DrawFinderPattern(0, 0);
             DrawFinderPattern(0, Dim - 7);
             DrawFinderPattern(Dim - 7, 0);
-            DrawSeparators();
+            DrawWhiteSeparators();
             DrawTimingPatterns();
             DrawDarkModule();
             DrawAlignmentPatterns();
@@ -294,19 +334,27 @@ QR Version 40   6   30  58  86  114 142 170
         void DrawRow(byte bits, int count, int ioffset, int joffset)
         {
             for (int k = count - 1; k >= 0; k--)
-                this[ioffset, joffset + count - 1 - k] = (bits & (1 << k)) > 0;
+                matrix[ioffset, joffset + count - 1 - k] = (bits & (1 << k)) > 0;
             ioffset++;
         }
 
-        void DrawFinderPattern(int i, int j)
+        void DrawFinderPattern(int ioffset, int joffset)
         {
-            DrawRow(0b_1111111, 7, i++, j);
-            DrawRow(0b_1000001, 7, i++, j);
-            DrawRow(0b_1011101, 7, i++, j);
-            DrawRow(0b_1011101, 7, i++, j);
-            DrawRow(0b_1011101, 7, i++, j);
-            DrawRow(0b_1000001, 7, i++, j);
-            DrawRow(0b_1111111, 7, i++, j);
+            for (int i = 0; i < 7; i++)
+                for (int j = 0; j < 7; j++)
+                    matrix.MarkUsed(i + ioffset, j + joffset);
+            
+            //for (int k = 0; k < 7; k++)
+            //    this[i, j + k] = this[i + 6, j + k] = this[i + k, j] = this[i + k, j + 6] = true;
+
+            DrawRow(0b_1111111, 7, ioffset++, joffset);
+            DrawRow(0b_1000001, 7, ioffset++, joffset);
+            DrawRow(0b_1011101, 7, ioffset++, joffset);
+            DrawRow(0b_1011101, 7, ioffset++, joffset);
+            DrawRow(0b_1011101, 7, ioffset++, joffset);
+            DrawRow(0b_1000001, 7, ioffset++, joffset);
+            DrawRow(0b_1111111, 7, ioffset++, joffset);
+
         }
 
         void DrawAlignmentPatterns()
@@ -324,58 +372,88 @@ QR Version 40   6   30  58  86  114 142 170
                     if (i == 0 && j == last) continue;
                     if (i == last && j == 0) continue;
 
-
                     int ci = AlignmentPatternLocations[v, i];
                     int cj = AlignmentPatternLocations[v, j];
-                    DrawAlignmentPattern(ci, cj);
+                    DrawAlignmentPattern(ci - 2, cj - 2);
                 }
         }
 
+        void DrawAlignmentPattern(int ioffset, int joffset)
+        {
+            for (int i = 0; i < 5; i++)
+                for (int j = 0; j < 5; j++)
+                    matrix.MarkUsed(i + ioffset, j + joffset);
 
-        void DrawAlignmentPattern(int ci, int cj)
-        {
-            this[ci, cj] = true;
-            ci -= 2;
-            cj -= 2;
-            for (int k = 0; k < 5; k++)
-                this[ci + k, cj] = this[ci + k, cj + 4] =
-                this[ci, cj + k] = this[ci + 4, cj + k] = true;
+            DrawRow(0b_11111, 5, ioffset++, joffset);
+            DrawRow(0b_10001, 5, ioffset++, joffset);
+            DrawRow(0b_10101, 5, ioffset++, joffset);
+            DrawRow(0b_10001, 5, ioffset++, joffset);
+            DrawRow(0b_11111, 5, ioffset++, joffset);
+
+            //for (int k = 0; k < 5; k++)
+            //    this[ci + k, cj] = this[ci + k, cj + 4] =
+            //    this[ci, cj + k] = this[ci + 4, cj + k] = true;
+
         }
-        void DrawSeparators()
+        /// <summary>
+        /// 
+        /// </summary>
+        void DrawWhiteSeparators()
         {
-            for (int k = 0; k < 8; k++) 
-                this[k, 7] = this[Dim - 8 + k, 7] = this[k, Dim - 8] = 
-                this[7, k] = this[7, Dim - 8 + k] = this[Dim - 8, k] = false;
+            for (int k = 0; k < 8; k++)
+            {
+                matrix.MarkUsed(k, 7);
+                matrix.MarkUsed(7, k);
+                matrix.MarkUsed(Dim - 8 + k, 7);
+                matrix.MarkUsed(7, Dim - 8 + k);
+                matrix.MarkUsed(k, Dim - 8);
+                matrix.MarkUsed(Dim - 8, k);
+            }
         }
         void DrawTimingPatterns()
         {
             bool bit = true;
             for (int k = 8; k < Dim - 8; k++, bit = !bit)
-                this[6, k] = this[k, 6] = bit;
+            {
+                matrix.MarkUsed(6, k);
+                matrix.MarkUsed(k, 6);
+                matrix[6, k] = matrix[k, 6] = bit;
+            }
         }
         void DrawDarkModule()
         {
-            this[Dim - 8, 8] = true;
+            matrix[Dim - 8, 8] = true;
+            matrix.MarkUsed(Dim - 8, 8);
         }
         void DrawFormatStringSub7(ushort fstring)
         {
             int k = 0;
             bool consume(int m) => (fstring & (1 << m)) > 0;
-            this[0, 8] = this[8, Dim - 1] = consume(k++);
-            this[1, 8] = this[8, Dim - 2] = consume(k++);
-            this[2, 8] = this[8, Dim - 3] = consume(k++);
-            this[3, 8] = this[8, Dim - 4] = consume(k++);
-            this[4, 8] = this[8, Dim - 5] = consume(k++);
-            this[5, 8] = this[8, Dim - 6] = consume(k++);
-            this[7, 8] = this[8, Dim - 7] = consume(k++);
-            this[8, 8] = this[8, Dim - 8] = consume(k++);
-            this[8, 7] = this[Dim - 7, 8] = consume(k++);
-            this[8, 5] = this[Dim - 6, 8] = consume(k++);
-            this[8, 4] = this[Dim - 5, 8] = consume(k++);
-            this[8, 3] = this[Dim - 4, 8] = consume(k++);
-            this[8, 2] = this[Dim - 3, 8] = consume(k++);
-            this[8, 1] = this[Dim - 2, 8] = consume(k++);
-            this[8, 0] = this[Dim - 1, 8] = consume(k++);
+
+            matrix[0, 8] = matrix[8, Dim - 1] = consume(k++);
+            matrix[1, 8] = matrix[8, Dim - 2] = consume(k++);
+            matrix[2, 8] = matrix[8, Dim - 3] = consume(k++);
+            matrix[3, 8] = matrix[8, Dim - 4] = consume(k++);
+            matrix[4, 8] = matrix[8, Dim - 5] = consume(k++);
+            matrix[5, 8] = matrix[8, Dim - 6] = consume(k++);
+            matrix[7, 8] = matrix[8, Dim - 7] = consume(k++);
+            matrix[8, 8] = matrix[8, Dim - 8] = consume(k++);
+            matrix[8, 7] = matrix[Dim - 7, 8] = consume(k++);
+            matrix[8, 5] = matrix[Dim - 6, 8] = consume(k++);
+            matrix[8, 4] = matrix[Dim - 5, 8] = consume(k++);
+            matrix[8, 3] = matrix[Dim - 4, 8] = consume(k++);
+            matrix[8, 2] = matrix[Dim - 3, 8] = consume(k++);
+            matrix[8, 1] = matrix[Dim - 2, 8] = consume(k++);
+            matrix[8, 0] = matrix[Dim - 1, 8] = consume(k++);
+
+            matrix.MarkUsed(8, 8);
+            for (k = 0; k < 8; k++)
+            {
+                matrix.MarkUsed(8, k);
+                matrix.MarkUsed(k, 8);
+                matrix.MarkUsed(8, Dim - 8 + k);
+                matrix.MarkUsed(Dim - 8 + k, 8);
+            }
         }
         void DrawFormatStringOver7(ushort fstring)
         {
@@ -385,7 +463,7 @@ QR Version 40   6   30  58  86  114 142 170
         {
             for (int i = 0; i < Dim; i++)
                 for (int j = 0; j < Dim; j++)
-                    this[i, j] = MaskPatterns[pattern](i, j);
+                    matrix[i, j] = MaskPatterns[pattern](i, j);
         }
         #endregion
     }

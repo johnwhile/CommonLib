@@ -22,7 +22,7 @@ namespace Test_qrcode
         {
             InitializeComponent();
 
-            qr = new QRCode(3);
+            qr = new QRCode(1);
             color = new SolidBrush(Color.White);
             //Debug.WriteLine(qr.Matrix.ToExtendedString());
         }
@@ -42,7 +42,7 @@ namespace Test_qrcode
             for (int i = 0; i < Dim; i++)
                 for (int j = 0; j < Dim; j++)
                 {
-                    if (qr.drawed[i, j])
+                    if (qr.matrix.IsUsed(i, j))
                         e.Graphics.FillRectangle(Brushes.Blue, (j + 1) * size, (i + 1) * size, size, size);
                     if (qr.matrix[i, j])
                         e.Graphics.FillRectangle(Brushes.Black, (j + 1) * size, (i + 1) * size, size, size);
