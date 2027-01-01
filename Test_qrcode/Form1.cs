@@ -21,16 +21,20 @@ namespace Test_qrcode
         public Form1()
         {
             InitializeComponent();
+            
+            string text = "HELLO WORLD";
 
-            qr = new QRCode(1);
-            color = new SolidBrush(Color.White);
-            //Debug.WriteLine(qr.Matrix.ToExtendedString());
+            var mode = QRCode.GetSmallerCodeMode(text);
+            var version = QRCode.GetMinVersion(text, mode, ErrorCorrection.Q);
+            qr = new QRCode(version);
+            qr.Write("HELLO WORLD", mode);
+
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            int size = 20;
+            int size = 10;
 
             int Dim = qr.Dim;
 

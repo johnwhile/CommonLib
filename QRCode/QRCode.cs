@@ -2,30 +2,29 @@
 using Common.Tools;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using System.Threading.Tasks;
-using System.Windows.Forms;
-using System.Xml;
-using static System.Windows.Forms.VisualStyles.VisualStyleElement.ProgressBar;
+using System.Text;
 
 namespace Common.QRCode
 {
-    public enum QRCodeMode
+    public enum CodeMode
     {
-        Numeric,
-        Alphanumeric,
-        Byte,
-        Kanji,
+        Numeric = 0,
+        Alphanumeric = 1,
+        Byte = 2,
+        Kanji = 3,
         ECI,
         SA,
         FNC1
-    }
+    }   
 
     /// <summary>
-    /// 2 bit
+    /// 2 bit in order: MLHQ
     /// </summary>
     public enum ErrorCorrection : byte
     {
@@ -106,7 +105,7 @@ namespace Common.QRCode
         public const int MaxVersion = 40;
 
         static readonly char[] Numeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
-        static readonly char[] Alphabet = new char[] { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', ' ', '$', '%', '*', '+', '-', '.', '/', ':' };
+        static readonly char[] Alphanumeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', ' ', '$', '%', '*', '+', '-', '.', '/', ':' };
 
         delegate bool MaskPatternDelegate(int i, int j);
         static readonly MaskPatternDelegate[] MaskPatterns = new MaskPatternDelegate[]
@@ -208,69 +207,397 @@ namespace Common.QRCode
             0b_100111010101000001,
             0b_101000110001101001//v40
         };
+        
+        static readonly byte[,] AlignmentPatternLocations = new byte[,]
+        {
+            { 6,  0,  0,  0,   0,   0, 0}, //not used
+            { 6, 18,  0,  0,   0,   0, 0},
+            { 6, 22,  0,  0,   0,   0, 0},
+            { 6, 26,  0,  0,   0,   0, 0},
+            { 6, 30,  0,  0,   0,   0, 0},
+            { 6, 34,  0,  0,   0,   0, 0},
+            { 6, 22, 38,  0,   0,   0, 0},
+            { 6, 24, 42,  0,   0,   0, 0},
+            { 6, 26, 46,  0,   0,   0, 0},
+            { 6, 28, 50,  0,   0,   0, 0},
+            { 6, 30, 54,  0,   0,   0, 0},
+            { 6, 32, 58,  0,   0,   0, 0},
+            { 6, 34, 62,  0,   0,   0, 0},
+            { 6, 26, 46, 66,   0,   0, 0},
+            { 6, 26, 48, 70,   0,   0, 0},
+            { 6, 26, 50, 74,   0,   0, 0},
+            { 6, 30, 54, 78,   0,   0, 0},
+            { 6, 30, 56, 82,   0,   0, 0},
+            { 6, 30, 58, 86,   0,   0, 0},
+            { 6, 34, 62, 90,   0,   0, 0},
+            { 6, 28, 50, 72,  94,   0, 0},
+            { 6, 26, 50, 74,  98,   0, 0},
+            { 6, 30, 54, 78, 102,   0, 0},
+            { 6, 28, 54, 80, 106,   0, 0},
+            { 6, 32, 58, 84, 110,   0, 0},
+            { 6, 30, 58, 86, 114,   0, 0},
+            { 6, 34, 62, 90, 118,   0, 0},
+            { 6, 26, 50, 74,  98, 122, 0},
+            { 6, 30, 54, 78, 102, 126, 0},
+            { 6, 26, 52, 78, 104, 130, 0},
+            { 6, 30, 56, 82, 108, 134, 0},
+            { 6, 34, 60, 86, 112, 138, 0},
+            { 6, 30, 58, 86, 114, 142, 0},
+            { 6, 34, 62, 90, 118, 146, 0},
+            { 6, 30, 54, 78, 102, 126, 150},
+            { 6, 24, 50, 76, 102, 128, 154},
+            { 6, 28, 54, 80, 106, 132, 158},
+            { 6, 32, 58, 84, 110, 136, 162},
+            { 6, 26, 54, 82, 110, 138, 166},
+            { 6, 30, 58, 86, 114, 142, 170}
+        };
+
+        /// <summary>
+        /// maximum char capacities byte [version, <see cref="ErrorCorrection"/> , <see cref="CodeMode"/> ]
+        /// </summary>
+        static readonly ushort[,,] CharacterCapacities = new ushort[40, 4, 4]
+        {
+            // Versione 1
+            {
+                { 34, 20, 14, 8 },    // M
+                { 41, 25, 17, 10 },   // L
+                { 17, 10, 7, 4 },     // H
+                { 27, 16, 11, 7 }     // Q
+            },
+
+            // Versione 2
+            {
+                { 63, 38, 26, 16 },
+                { 77, 47, 32, 20 },
+                { 34, 20, 14, 8 },
+                { 48, 29, 20, 12 }
+            },
+
+            // Versione 3
+            {
+                { 101, 61, 42, 26 },
+                { 127, 77, 53, 32 },
+                { 58, 35, 24, 15 },
+                { 77, 47, 32, 20 }
+            },
+
+            // Versione 4
+            {
+                { 149, 90, 62, 38 },
+                { 187, 114, 78, 48 },
+                { 82, 50, 34, 21 },
+                { 111, 67, 46, 28 }
+            },
+
+            // Versione 5
+            {
+                { 202, 122, 84, 52 },
+                { 255, 154, 106, 65 },
+                { 106, 64, 44, 27 },
+                { 144, 87, 60, 37 }
+            },
+
+            // Versione 6
+            {
+                { 255, 154, 106, 65 },
+                { 322, 195, 134, 82 },
+                { 139, 84, 58, 36 },
+                { 178, 108, 74, 45 }
+            },
+
+            // Versione 7
+            {
+                { 293, 178, 122, 75 },
+                { 370, 224, 154, 95 },
+                { 154, 93, 64, 39 },
+                { 207, 125, 86, 53 }
+            },
+
+            // Versione 8
+            {
+                { 365, 221, 152, 93 },
+                { 461, 279, 192, 118 },
+                { 202, 122, 84, 52 },
+                { 259, 157, 108, 66 }
+            },
+
+            // Versione 9
+            {
+                { 432, 262, 180, 111 },
+                { 552, 335, 230, 141 },
+                { 235, 143, 98, 60 },
+                { 312, 189, 130, 80 }
+            },
+
+            // Versione 10
+            {
+                { 513, 311, 213, 131 },
+                { 652, 395, 271, 167 },
+                { 288, 174, 119, 74 },
+                { 364, 221, 151, 93 }
+            },
+
+            // Versione 11
+            {
+                { 604, 366, 251, 155 },
+                { 772, 468, 321, 198 },
+                { 331, 200, 137, 85 },
+                { 427, 259, 177, 109 }
+            },
+
+            // Versione 12
+            {
+                { 691, 419, 287, 177 },
+                { 883, 535, 367, 226 },
+                { 374, 227, 155, 96 },
+                { 489, 296, 203, 125 }
+            },
+
+            // Versione 13
+            {
+                { 796, 483, 331, 204 },
+                { 1022, 619, 425, 262 },
+                { 427, 259, 177, 109 },
+                { 580, 352, 241, 149 }
+            },
+
+            // Versione 14
+            {
+                { 871, 528, 362, 223 },
+                { 1101, 667, 458, 282 },
+                { 468, 283, 194, 120 },
+                { 621, 376, 258, 159 }
+            },
+
+            // Versione 15
+            {
+                { 991, 600, 412, 254 },
+                { 1250, 758, 520, 320 },
+                { 530, 321, 220, 136 },
+                { 703, 426, 292, 180 }
+            },
+
+            // Versione 16
+            {
+                { 1082, 656, 450, 277 },
+                { 1408, 854, 586, 361 },
+                { 602, 365, 250, 154 },
+                { 775, 470, 322, 198 }
+            },
+
+            // Versione 17
+            {
+                { 1212, 734, 504, 310 },
+                { 1548, 938, 644, 397 },
+                { 674, 408, 280, 173 },
+                { 876, 531, 364, 224 }
+            },
+
+            // Versione 18
+            {
+                { 1346, 816, 560, 345 },
+                { 1725, 1046, 718, 442 },
+                { 746, 452, 310, 191 },
+                { 948, 574, 394, 243 }
+            },
+
+            // Versione 19
+            {
+                { 1500, 909, 624, 384 },
+                { 1903, 1153, 792, 488 },
+                { 813, 493, 338, 208 },
+                { 1063, 644, 442, 272 }
+            },
+
+            // Versione 20
+            {
+                { 1600, 970, 666, 410 },
+                { 2061, 1249, 858, 528 },
+                { 919, 557, 382, 235 },
+                { 1159, 702, 482, 297 }
+            },
+
+            // Versione 21
+            {
+                { 1708, 1035, 711, 438 },
+                { 2232, 1352, 929, 572 },
+                { 969, 587, 403, 248 },
+                { 1224, 742, 509, 314 }
+            },
+
+            // Versione 22
+            {
+                { 1872, 1134, 779, 480 },
+                { 2409, 1460, 1003, 618 },
+                { 1056, 640, 439, 270 },
+                { 1358, 823, 565, 348 }
+            },
+
+            // Versione 23
+            {
+                { 2059, 1248, 857, 528 },
+                { 2620, 1588, 1091, 672 },
+                { 1108, 672, 461, 284 },
+                { 1468, 890, 611, 376 }
+            },
+
+            // Versione 24
+            {
+                { 2188, 1326, 911, 561 },
+                { 2812, 1704, 1171, 721 },
+                { 1228, 744, 511, 315 },
+                { 1588, 963, 661, 407 }
+            },
+
+            // Versione 25
+            {
+                { 2395, 1451, 997, 614 },
+                { 3057, 1853, 1273, 784 },
+                { 1286, 779, 535, 330 },
+                { 1718, 1041, 715, 440 }
+            },
+
+            // Versione 26
+            {
+                { 2544, 1542, 1059, 652 },
+                { 3283, 1990, 1367, 842 },
+                { 1425, 864, 593, 365 },
+                { 1804, 1094, 751, 462 }
+            },
+
+            // Versione 27
+            {
+                { 2701, 1637, 1125, 692 },
+                { 3517, 2132, 1465, 902 },
+                { 1501, 910, 625, 385 },
+                { 1933, 1172, 805, 496 }
+            },
+
+            // Versione 28
+            {
+                { 2857, 1732, 1190, 732 },
+                { 3669, 2223, 1528, 940 },
+                { 1581, 958, 658, 405 },
+                { 2085, 1263, 868, 534 }
+            },
+
+            // Versione 29
+            {
+                { 3035, 1839, 1264, 778 },
+                { 3909, 2369, 1628, 1002 },
+                { 1677, 1016, 698, 430 },
+                { 2181, 1322, 908, 559 }
+            },
+
+            // Versione 30
+            {
+                { 3289, 1994, 1370, 843 },
+                { 4158, 2520, 1732, 1066 },
+                { 1782, 1080, 742, 457 },
+                { 2358, 1429, 982, 604 }
+            },
+
+            // Versione 31
+            {
+                { 3486, 2113, 1452, 894 },
+                { 4417, 2677, 1840, 1132 },
+                { 1897, 1150, 790, 486 },
+                { 2473, 1499, 1030, 634 }
+            },
+
+            // Versione 32
+            {
+                { 3693, 2238, 1538, 947 },
+                { 4686, 2840, 1952, 1201 },
+                { 2022, 1226, 842, 518 },
+                { 2670, 1618, 1112, 684 }
+            },
+
+            // Versione 33
+            {
+                { 3909, 2369, 1628, 1002 },
+                { 4965, 3009, 2068, 1273 },
+                { 2157, 1307, 898, 553 },
+                { 2805, 1700, 1168, 719 }
+            },
+
+            // Versione 34
+            {
+                { 4134, 2506, 1722, 1060 },
+                { 5253, 3183, 2188, 1347 },
+                { 2301, 1394, 958, 590 },
+                { 2949, 1787, 1228, 756 }
+            },
+
+            // Versione 35
+            {
+                { 4343, 2632, 1809, 1113 },
+                { 5529, 3351, 2303, 1417 },
+                { 2361, 1431, 983, 605 },
+                { 3081, 1867, 1283, 790 }
+            },
+
+            // Versione 36
+            {
+                { 4588, 2780, 1911, 1176 },
+                { 5836, 3537, 2431, 1496 },
+                { 2524, 1530, 1051, 647 },
+                { 3244, 1966, 1351, 832 }
+            },
+
+            // Versione 37
+            {
+                { 4775, 2894, 1989, 1224 },
+                { 6153, 3729, 2563, 1577 },
+                { 2625, 1591, 1093, 673 },
+                { 3417, 2071, 1423, 876 }
+            },
+
+            // Versione 38
+            {
+                { 5039, 3054, 2099, 1292 },
+                { 6479, 3927, 2699, 1661 },
+                { 2735, 1658, 1139, 701 },
+                { 3599, 2181, 1499, 923 }
+            },
+
+            // Versione 39
+            {
+                { 5313, 3220, 2213, 1362 },
+                { 6743, 4087, 2809, 1729 },
+                { 2927, 1774, 1219, 750 },
+                { 3791, 2298, 1579, 972 }
+            },
+
+            // Versione 40
+            {
+                { 5596, 3391, 2331, 1435 },
+                { 7089, 4296, 2953, 1817 },
+                { 3057, 1852, 1273, 784 },
+                { 3993, 2420, 1663, 1024 }
+            }
+        };
+        /// <summary>
+        /// [<see cref="CodeMode"/> ]
+        /// </summary>
+        static readonly ushort[] MaxCharCountAt40L = new ushort[] { 7089, 4296, 2953, 1817 };
+        /// <summary>
+        /// 4 bit [<see cref="CodeMode"/> ]
+        /// </summary>
+        static readonly byte[] CodeModeBits = new byte[] { 1, 2, 4, 8, 7 };
+
+        /// <summary>
+        /// bits used for count indicator = [MaxVersion, Numeric, Alphanumeric, Byte, Kanji]
+        /// </summary>
+        static readonly byte[,] CharCountIndicator = new byte[,]
+        { 
+            { 9, 10, 9, 8, 8 }, 
+            { 26, 12, 11, 16, 10 }, 
+            { 40, 14, 13, 16, 12 }
+        };
         #endregion
 
 
-        static readonly byte[,] AlignmentPatternLocations = new byte[,]
-        {
-            { 0, 0, 0, 0, 0, 0, 0},
-            { 6,18, 0, 0, 0, 0, 0},
-            { 6,22, 0, 0, 0, 0, 0},
-            { 6,26, 0, 0, 0, 0, 0},
-            { 6,30, 0, 0, 0, 0, 0},
-            { 6,34, 0, 0, 0, 0, 0},
-            { 6,22,38, 0, 0, 0, 0},
-            { 6,24,42, 0, 0, 0, 0},
-            { 6,26,46, 0, 0, 0, 0},
-            { 6,28,50, 0, 0, 0, 0},
-            { 6,30,54, 0, 0, 0, 0},
-            { 6,32,58, 0, 0, 0, 0},
-            { 6,34,62, 0, 0, 0, 0},
-            { 6,26,46,66, 0, 0, 0},
-            { 6,26,48,70, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0},
-            { 6, 0, 0, 0, 0, 0, 0}
-/*
-QR Version 16   6   26  50  74
-QR Version 17   6   30  54  78
-QR Version 18   6   30  56  82
-QR Version 19   6   30  58  86
-QR Version 20   6   34  62  90
-QR Version 21   6   28  50  72  94
-QR Version 22   6   26  50  74  98
-QR Version 23   6   30  54  78  102
-QR Version 24   6   28  54  80  106
-QR Version 25   6   32  58  84  110
-QR Version 26   6   30  58  86  114
-QR Version 27   6   34  62  90  118
-QR Version 28   6   26  50  74  98  122
-QR Version 29   6   30  54  78  102 126
-QR Version 30   6   26  52  78  104 130
-QR Version 31   6   30  56  82  108 134
-QR Version 32   6   34  60  86  112 138
-QR Version 33   6   30  58  86  114 142
-QR Version 34   6   34  62  90  118 146
-QR Version 35   6   30  54  78  102 126 150
-QR Version 36   6   24  50  76  102 128 154
-QR Version 37   6   28  54  80  106 132 158
-QR Version 38   6   32  58  84  110 136 162
-QR Version 39   6   26  54  82  110 138 166
-QR Version 40   6   30  58  86  114 142 170
-*/
-        };
 
         public bool this[int i, int j]
         {
@@ -285,11 +612,8 @@ QR Version 40   6   30  58  86  114 142 170
         {
             Version = version;
             Dim = GetDimension(version);
-            //15bit
-            ushort formatstring = (ushort)(GetFormatInformationString(ErrorCorrection.L, MaskPattern.Four) & 0x3FFFF);
 
             matrix = new QRMatrix(Dim);
-
 
             DrawFinderPattern(0, 0);
             DrawFinderPattern(0, Dim - 7);
@@ -298,12 +622,93 @@ QR Version 40   6   30  58  86  114 142 170
             DrawTimingPatterns();
             DrawDarkModule();
             DrawAlignmentPatterns();
+            //15bit
+            int fis = GetFormatInformationString(ErrorCorrection.L, MaskPattern.Four) & 0x7FFF;
+            DrawFormatString(fis);
 
-            if (version<7)
-                DrawFormatStringSub7(formatstring);
-            else
-                DrawFormatStringOver7(formatstring);
+            if (version >= 7)
+            {
+                //18bit
+                int vis = VersionInformationStrings[version - 1] & 0x3FFFF;
+                DrawVersionStrings(vis);
+            }
         }
+
+        /// <summary>
+        /// <see cref="CodeMode.Kanji"/> and more not implemented
+        /// </summary>
+        public static CodeMode GetSmallerCodeMode(string text)
+        {
+            //text.All(Char.IsDigit);
+            if (text.All(c => Numeric.Contains(c)))
+                return CodeMode.Numeric;
+
+            if (text.All(c => Numeric.Contains(c) || Alphanumeric.Contains(c)))
+                return CodeMode.Alphanumeric;
+
+            return CodeMode.Byte;
+        }
+
+        /// <summary>
+        /// determine which is the smallest version [1-40] that can contain that number of characters
+        /// for the encoding mode and desired error correction level.
+        /// </summary>
+        /// <returns>return 0 for error</returns>
+        public static int GetMinVersion(string text, CodeMode mode, ErrorCorrection error= ErrorCorrection.M)
+        {
+            int count = text.Length;
+            if (count > MaxCharCountAt40L[(byte)mode]) return 0;
+
+            int version = 0;
+            while (count > CharacterCapacities[version++, (int)error, (int)mode] && version < 40) ;
+
+            return version;
+        }
+
+
+        public bool Write(string text, CodeMode mode)
+        {
+            int bits = 0;
+            if (Version <= 9) bits = CharCountIndicator[0, (int)mode];
+            if (Version <= 26) bits = CharCountIndicator[1, (int)mode];
+            if (Version <= 40) bits = CharCountIndicator[2, (int)mode];
+
+            long data = text.Length | (CodeModeBits[(int)mode] << bits);
+
+            
+            switch(mode)
+            {
+                case CodeMode.Alphanumeric: EncodeAlphanumeric(text); break;
+            }
+
+
+            return false;
+        }
+
+
+        int getAlphanumeric(char c)
+        {
+            int code = Array.IndexOf(Alphanumeric, c);
+            if (code < 0) throw new Exception("error getting char code");
+            return code;
+        }
+
+
+        public void EncodeAlphanumeric(string text)
+        {
+            int count = text.Length;
+            int i = 0;
+            while(i<count)
+            {
+                int a = getAlphanumeric(text[i++]);
+                int b = i < count - 1 ? getAlphanumeric(text[i++]) : 0;
+                a = (45 * a + b) & 0x7FF; //11bit
+            }
+
+        }
+
+
+
 
         #region static functions
         /// <summary>
@@ -311,24 +716,24 @@ QR Version 40   6   30  58  86  114 142 170
         /// <param name="errorLevel">2 bit</param>
         /// <param name="maskPattern">3 bit</param>
         byte GetFiveBitFormat(ErrorCorrection errorLevel, MaskPattern maskPattern) => (byte)(((byte)errorLevel & 3) << 3 | ((byte)maskPattern & 7));
-        ushort GetFormatInformationString(ErrorCorrection errorLevel, MaskPattern maskPattern)
+        int GetFormatInformationString(ErrorCorrection errorLevel, MaskPattern maskPattern)
         {
             ushort Polynomial_FS = 0b_10100110111;
             ushort Polynomial_MS = 0b_101010000010010;
+            string name = errorLevel.ToString() + ((int)maskPattern).ToString();
 
-            ushort fivebit = (ushort)(GetFiveBitFormat(ErrorCorrection.L, MaskPattern.Four) & 0x1F);
+            int fivebit = GetFiveBitFormat(ErrorCorrection.L, MaskPattern.Four) & 0x1F;
 
+
+            /*
             //11000000000000
             int paddedfivebit = fivebit << 10;
             //10100110111000 
             int polynomial = Polynomial_FS << 3;
             //0001 1001 1011 1000
             int first = fivebit ^ polynomial;
-
-
-            string name = errorLevel.ToString() + ((int)maskPattern).ToString();
-
-            return (ushort)(FormatInformationStrings[fivebit] & 0x3FFFF);
+            */
+            return FormatInformationStrings[fivebit] & 0x7FFF;
         }
         int GetDimension(int version) => 21 + (version - 1) * 4;
         void DrawRow(byte bits, int count, int ioffset, int joffset)
@@ -337,13 +742,12 @@ QR Version 40   6   30  58  86  114 142 170
                 matrix[ioffset, joffset + count - 1 - k] = (bits & (1 << k)) > 0;
             ioffset++;
         }
-
         void DrawFinderPattern(int ioffset, int joffset)
         {
             for (int i = 0; i < 7; i++)
                 for (int j = 0; j < 7; j++)
                     matrix.MarkUsed(i + ioffset, j + joffset);
-            
+
             //for (int k = 0; k < 7; k++)
             //    this[i, j + k] = this[i + 6, j + k] = this[i + k, j] = this[i + k, j + 6] = true;
 
@@ -356,7 +760,6 @@ QR Version 40   6   30  58  86  114 142 170
             DrawRow(0b_1111111, 7, ioffset++, joffset);
 
         }
-
         void DrawAlignmentPatterns()
         {
             int v = Version - 1;
@@ -377,7 +780,6 @@ QR Version 40   6   30  58  86  114 142 170
                     DrawAlignmentPattern(ci - 2, cj - 2);
                 }
         }
-
         void DrawAlignmentPattern(int ioffset, int joffset)
         {
             for (int i = 0; i < 5; i++)
@@ -396,7 +798,6 @@ QR Version 40   6   30  58  86  114 142 170
 
         }
         /// <summary>
-        /// 
         /// </summary>
         void DrawWhiteSeparators()
         {
@@ -425,10 +826,13 @@ QR Version 40   6   30  58  86  114 142 170
             matrix[Dim - 8, 8] = true;
             matrix.MarkUsed(Dim - 8, 8);
         }
-        void DrawFormatStringSub7(ushort fstring)
+        /// <summary>
+        /// draw 15bit Format Information String
+        /// </summary>
+        void DrawFormatString(int fis)
         {
             int k = 0;
-            bool consume(int m) => (fstring & (1 << m)) > 0;
+            bool consume(int m) => (fis & (1 << m)) > 0;
 
             matrix[0, 8] = matrix[8, Dim - 1] = consume(k++);
             matrix[1, 8] = matrix[8, Dim - 2] = consume(k++);
@@ -455,10 +859,20 @@ QR Version 40   6   30  58  86  114 142 170
                 matrix.MarkUsed(Dim - 8 + k, 8);
             }
         }
-        void DrawFormatStringOver7(ushort fstring)
+        /// <summary>
+        /// draw 18bit Version Information String only for version &gt;= 7
+        /// </summary>
+        void DrawVersionStrings(int vis)
         {
+            for (int i = 0; i < 18; i++)
+            {
+                int x = i % 3 + Dim - 11;
+                int y = i / 3;
+                matrix[x, y] = matrix[y, x] = (vis & (1 << i)) > 0;
+                matrix.MarkUsed(x, y);
+                matrix.MarkUsed(y, x);
+            }
         }
-        
         void DrawMaskPattern(int pattern)
         {
             for (int i = 0; i < Dim; i++)
