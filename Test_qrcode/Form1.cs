@@ -22,19 +22,14 @@ namespace Test_qrcode
         {
             InitializeComponent();
             
-            string text = "HELLO WORLD";
-
-            var mode = QRCode.GetSmallerCodeMode(text);
-            var version = QRCode.GetMinVersion(text, mode, ErrorCorrection.Q);
-            qr = new QRCode(version);
-            qr.Write("HELLO WORLD", mode);
+            qr = new QRCode("HELLO WORLD", ErrorCorrection.M, MaskPattern.Four);
 
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            int size = 10;
+            int size = (40 -qr.Version+2)/2;
 
             int Dim = qr.Dim;
 

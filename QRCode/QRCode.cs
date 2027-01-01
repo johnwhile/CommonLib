@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Drawing.Imaging;
 using System.Linq;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
@@ -93,18 +94,16 @@ namespace Common.QRCode
 
     public class QRCode
     {
-        public MaskPattern MaskPatternLevel = MaskPattern.Four;
-        public ErrorCorrection ErrorCorrectionLevel = ErrorCorrection.L;
-
-        public readonly QRMatrix matrix;
-
-        public readonly int Dim = 0;
-        public readonly int Version = 0;
+        public QRMatrix matrix { get; private set; }
+        public CodeMode CodeModeLevel { get; private set; } = CodeMode.Byte;
+        public MaskPattern MaskPatternLevel { get; private set; } = MaskPattern.Four;
+        public ErrorCorrection ErrorCorrectionLevel { get; private set; } = ErrorCorrection.M;
+        public int Dim { get; private set; } = 0;
+        public int Version { get; private set; } = 0;
+        
         #region Constants
         public const int MinVersion = 1;
         public const int MaxVersion = 40;
-
-        static readonly char[] Numeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' };
         static readonly char[] Alphanumeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', ' ', '$', '%', '*', '+', '-', '.', '/', ':' };
 
         delegate bool MaskPatternDelegate(int i, int j);
@@ -598,18 +597,45 @@ namespace Common.QRCode
         #endregion
 
 
-
         public bool this[int i, int j]
         {
             get => matrix[i, j];
         }
 
         /// <summary>
-        /// version, from <see cref="MinVersion"/> 1 to <see cref="MaxVersion"/> 40
         /// </summary>
-        /// <param name="version"></param>
-        public QRCode(int version)
+        /// <remarks>encode in ISO/IEC 8859-1 </remarks>
+        public QRCode(string text, ErrorCorrection errorlevel = ErrorCorrection.M, MaskPattern maskpattern = MaskPattern.Four)
         {
+            var encoded = Encoding.UTF8.GetBytes(text);
+            
+            CodeModeLevel = GetSmallerCodeMode(text);
+            ErrorCorrectionLevel = errorlevel;
+            MaskPatternLevel = maskpattern;
+            Version = GetMinVersion(encoded.Length, CodeModeLevel, errorlevel);
+
+            Init(Version);
+
+
+            int bits = 0;
+            if (Version <= 9) bits = CharCountIndicator[0, (int)CodeModeLevel];
+            if (Version <= 26) bits = CharCountIndicator[1, (int)CodeModeLevel];
+            if (Version <= 40) bits = CharCountIndicator[2, (int)CodeModeLevel];
+
+            long data = encoded.Length | (CodeModeBits[(int)CodeModeLevel] << bits);
+
+
+            switch (CodeModeLevel)
+            {
+                case CodeMode.Alphanumeric: EncodeAlphanumeric(encoded); break;
+            }
+        }
+
+
+        void Init(int version)
+        {
+            if (version == 0) throw new ArgumentException("version 0 is invalid");
+
             Version = version;
             Dim = GetDimension(version);
 
@@ -622,8 +648,9 @@ namespace Common.QRCode
             DrawTimingPatterns();
             DrawDarkModule();
             DrawAlignmentPatterns();
+            
             //15bit
-            int fis = GetFormatInformationString(ErrorCorrection.L, MaskPattern.Four) & 0x7FFF;
+            int fis = GetFormatInformationString(ErrorCorrectionLevel, MaskPatternLevel) & 0x7FFF;
             DrawFormatString(fis);
 
             if (version >= 7)
@@ -634,29 +661,31 @@ namespace Common.QRCode
             }
         }
 
+
+
         /// <summary>
-        /// <see cref="CodeMode.Kanji"/> and more not implemented
+        /// <see cref="CodeMode.Kanji"/> and greater not implemented
         /// </summary>
         public static CodeMode GetSmallerCodeMode(string text)
         {
             //text.All(Char.IsDigit);
-            if (text.All(c => Numeric.Contains(c)))
+            if (text.All(c => c >= '0' && c <= '9'))
                 return CodeMode.Numeric;
 
-            if (text.All(c => Numeric.Contains(c) || Alphanumeric.Contains(c)))
+            if (text.All(c => Alphanumeric.Contains(c)))
                 return CodeMode.Alphanumeric;
 
             return CodeMode.Byte;
         }
+
 
         /// <summary>
         /// determine which is the smallest version [1-40] that can contain that number of characters
         /// for the encoding mode and desired error correction level.
         /// </summary>
         /// <returns>return 0 for error</returns>
-        public static int GetMinVersion(string text, CodeMode mode, ErrorCorrection error= ErrorCorrection.M)
+        public static int GetMinVersion(int count, CodeMode mode, ErrorCorrection error = ErrorCorrection.M)
         {
-            int count = text.Length;
             if (count > MaxCharCountAt40L[(byte)mode]) return 0;
 
             int version = 0;
@@ -666,47 +695,66 @@ namespace Common.QRCode
         }
 
 
-        public bool Write(string text, CodeMode mode)
+
+
+        int getDigit(byte c)
         {
-            int bits = 0;
-            if (Version <= 9) bits = CharCountIndicator[0, (int)mode];
-            if (Version <= 26) bits = CharCountIndicator[1, (int)mode];
-            if (Version <= 40) bits = CharCountIndicator[2, (int)mode];
-
-            long data = text.Length | (CodeModeBits[(int)mode] << bits);
-
-            
-            switch(mode)
-            {
-                case CodeMode.Alphanumeric: EncodeAlphanumeric(text); break;
-            }
-
-
-            return false;
+            if (c < '0' || c > '9') throw new Exception("error getting char code as digit");
+            return c - '0';
         }
 
-
-        int getAlphanumeric(char c)
+        int getFromAlphabet(byte c)
         {
-            int code = Array.IndexOf(Alphanumeric, c);
+            int code = Array.IndexOf(Alphanumeric, (char)c);
             if (code < 0) throw new Exception("error getting char code");
             return code;
         }
 
-
-        public void EncodeAlphanumeric(string text)
+        /// <summary>
+        ///  1. For each pair of characters, get the number representation then multiply the first by 45 and add the second, then convert to 11-bit.<br/>
+        ///  2. If you are encoding an odd number of characters, final character convert it into a 6-bit.
+        /// </summary>
+        void EncodeAlphanumeric(byte[] encoded)
         {
-            int count = text.Length;
-            int i = 0;
-            while(i<count)
+            int bits = 0; //11bit 0x7FF
+
+            for (int i = 0; i < encoded.Length; i++)
             {
-                int a = getAlphanumeric(text[i++]);
-                int b = i < count - 1 ? getAlphanumeric(text[i++]) : 0;
-                a = (45 * a + b) & 0x7FF; //11bit
+                int a = getFromAlphabet(encoded[i]);
+                bits = (bits * 45 + a);
+                if ((i + 1) % 2 == 0)
+                {
+                    bits &= 0x7FF;
+                    bits = 0;
+                }
             }
 
         }
 
+        /// <summary>
+        ///  1. split the string into groups of three digits. (the final group of digits will have to be only one or two numbers long.) <br/>
+        ///  2. treat each group of digits as a three digit number and convert into 10 binary bits.<br/>
+        ///  3. if a group starts with a zero, interpreted as a two-digit number and convert it to 7 binary bits.<br/>
+        ///  4. if a group starts with two zero, interpreted as a one-digit number and convert it to 4 binary bits.<br/>
+        /// </summary>
+        void EncodeNumeric(byte[] encoded)
+        {
+
+            int bits = 0; //10bit 0x3FF
+
+            for (int i=0; i < encoded.Length; i++)
+            {
+                int b = getDigit(encoded[i]);
+                bits = (bits * 10 + b);
+                if ((i+1)% 3 == 0)
+                {
+                    bits &= 0x3FF;
+                    bits = 0;
+                }
+
+            }
+
+        }
 
 
 
