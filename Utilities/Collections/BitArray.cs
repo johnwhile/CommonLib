@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Text;
+using static System.Windows.Forms.AxHost;
 
 namespace Common.Tools
 {
@@ -51,6 +52,7 @@ namespace Common.Tools
         }
         public BitArray(IEnumerable<int> data, int offset, int count)
         {
+            throw new NotImplementedException();
             List<int> ints = new List<int>(data);
 
             int i = 0;
@@ -62,15 +64,16 @@ namespace Common.Tools
                 }
                 i++;
             }
-
-
         }
 
 
         /// <summary>
         /// The size of bit's field, can be any number but BytesSize was always a multiple of 4 bytes
         /// </summary>
-        public int Count => count;
+        public int Count
+        {
+            get => count;
+        }
 
         public int GetZeroCount => Count - GetOneCount;
         
@@ -312,6 +315,34 @@ namespace Common.Tools
                 for (int i = 0; i < Size; i++) chars[i] = this[Start + i] ? '■' : '□';
                 return new string(chars);
             }
+        }
+
+        public virtual string ToExtendedRowString(int? Counter)
+        {
+            int counter = Counter.HasValue ? Math.Min(Counter.Value, Count) : Count;
+
+            StringBuilder str = new StringBuilder();
+            char[] chars = new char[17];
+            int j = 0;
+            int i = 0;
+
+            while (i < counter)
+            {
+                chars[j++] = this[i++] ? '1' : '0';
+                if (j == 8) chars[j++] = '_';
+                if (j > 16)
+                {
+                    str.AppendLine(new string(chars));
+                    j = 0;
+                }
+            }
+            if (j > 0)
+            {
+                while (j < 17) chars[j++] = '.';
+                str.AppendLine(new string(chars));
+            }
+
+            return str.ToString();
         }
 
         /// <summary>

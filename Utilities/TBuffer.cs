@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Runtime.InteropServices;
 
 namespace Common
@@ -73,13 +74,26 @@ namespace Common
 
         /// <summary>
         /// number of T element contained<br/>
+        /// reducing size NOT trimsize ensuring same capacity
         /// </summary>
         public int Count
         {
             get => m_bytecount / m_tsize;
+            set
+            {
+                if (value < 0) value = 0;
+                if (value > Capacity)
+                {
+                    for (int i = Count - 1; i < value; i++) m_buffer[i] = default;
+                    Capacity = value;
+                }
+
+                m_bytecount = value * m_tsize;
+            }
         }
         /// <summary>
         /// number of T elements can be containes<br/>
+        /// reducing size CAN trimsize
         /// </summary>
         public int Capacity
         {

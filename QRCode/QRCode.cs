@@ -2,6 +2,7 @@
 using Common.Tools;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing.Imaging;
@@ -94,16 +95,24 @@ namespace Common.QRCode
 
     public class QRCode
     {
+        public const int MinVersion = 1;
+        public const int MaxVersion = 40;
+
         public QRMatrix matrix { get; private set; }
         public CodeMode CodeModeLevel { get; private set; } = CodeMode.Byte;
         public MaskPattern MaskPatternLevel { get; private set; } = MaskPattern.Four;
         public ErrorCorrection ErrorCorrectionLevel { get; private set; } = ErrorCorrection.M;
+        /// <summary>
+        /// From 21 to 144, 0 for undefined, calculted from <see cref="Version"/>
+        /// </summary>
         public int Dim { get; private set; } = 0;
+        /// <summary>
+        /// From <see cref="MinVersion"/>=1 to <see cref="MaxVersion"/>=40, 0 for undefined
+        /// </summary>
         public int Version { get; private set; } = 0;
         
         #region Constants
-        public const int MinVersion = 1;
-        public const int MaxVersion = 40;
+
         static readonly char[] Alphanumeric = new char[] { '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'W', 'X', 'Y', 'Z', ' ', '$', '%', '*', '+', '-', '.', '/', ':' };
 
         delegate bool MaskPatternDelegate(int i, int j);
@@ -251,6 +260,241 @@ namespace Common.QRCode
             { 6, 30, 58, 86, 114, 142, 170}
         };
 
+        /// <summary>
+        /// Version, EC, TotalData, EC Codewords Per Block, N Blocks group 1, Data1, N Blocks group 2, Data2
+        /// </summary>
+        public static readonly ushort[,] ErrorCorrectionCode = new ushort[160,8]
+        {
+            {  1, 0, 16, 10,  1, 16,  0,  0 },
+            {  1, 1, 19,  7,  1, 19,  0,  0 },
+            {  1, 2,  9, 17,  1,  9,  0,  0 },
+            {  1, 3, 13, 13,  1, 13,  0,  0 },
+
+            {  2, 0, 28, 16,  1, 28,  0,  0 },
+            {  2, 1, 34, 10,  1, 34,  0,  0 },
+            {  2, 2, 16, 28,  1, 16,  0,  0 },
+            {  2, 3, 22, 22,  1, 22,  0,  0 },
+
+            {  3, 0, 44, 26,  1, 44,  0,  0 },
+            {  3, 1, 55, 15,  1, 55,  0,  0 },
+            {  3, 2, 26, 22,  2, 13,  0,  0 },
+            {  3, 3, 34, 18,  2, 17,  0,  0 },
+
+            {  4, 0, 64, 18,  2, 32,  0,  0 },
+            {  4, 1, 80, 20,  1, 80,  0,  0 },
+            {  4, 2, 36, 16,  4,  9,  0,  0 },
+            {  4, 3, 48, 26,  2, 24,  0,  0 },
+
+            {  5, 0,  86, 24,  2, 43,  0,  0 },
+            {  5, 1, 108, 26,  1,108,  0,  0 },
+            {  5, 2,  46, 22,  2, 11,  2, 12 },
+            {  5, 3,  62, 18,  2, 15,  2, 16 },
+
+            {  6, 0, 108, 16,  4, 27,  0,  0 },
+            {  6, 1, 136, 18,  2, 68,  0,  0 },
+            {  6, 2,  60, 28,  4, 15,  0,  0 },
+            {  6, 3,  76, 24,  4, 19,  0,  0 },
+
+            {  7, 0, 124, 18,  4, 31,  0,  0 },
+            {  7, 1, 156, 20,  2, 78,  0,  0 },
+            {  7, 2,  66, 26,  4, 13,  1, 14 },
+            {  7, 3,  88, 18,  2, 14,  4, 15 },
+
+            {  8, 0, 154, 22,  2, 38,  2, 39 },
+            {  8, 1, 194, 24,  2, 97,  0,  0 },
+            {  8, 2,  86, 26,  4, 14,  2, 15 },
+            {  8, 3, 110, 22,  4, 18,  2, 19 },
+
+            {  9, 0, 182, 22,  3, 36,  2, 37 },
+            {  9, 1, 232, 30,  2,116,  0,  0 },
+            {  9, 2, 100, 24,  4, 12,  4, 13 },
+            {  9, 3, 132, 20,  4, 16,  4, 17 },
+
+            { 10, 0, 216, 26,  4, 43,  1, 44 },
+            { 10, 1, 274, 18,  2, 68,  2, 69 },
+            { 10, 2, 122, 28,  6, 15,  2, 16 },
+            { 10, 3, 154, 24,  6, 19,  2, 20 },
+
+            // VERSION 11
+            { 11, 0, 254, 30,  1, 50,  4, 51 },
+            { 11, 1, 324, 20,  4, 81,  0,  0 },
+            { 11, 2, 140, 24,  3, 12,  8, 13 },
+            { 11, 3, 180, 28,  4, 22,  4, 23 },
+
+            // VERSION 12
+            { 12, 0, 290, 22,  6, 36,  2, 37 },
+            { 12, 1, 370, 24,  2, 92,  2, 93 },
+            { 12, 2, 158, 28,  7, 14,  4, 15 },
+            { 12, 3, 206, 26,  4, 20,  6, 21 },
+
+            // VERSION 13
+            { 13, 0, 334, 22,  8, 37,  1, 38 },
+            { 13, 1, 428, 26,  4,107,  0,  0 },
+            { 13, 2, 180, 22, 12, 11,  4, 12 },
+            { 13, 3, 244, 24,  8, 20,  4, 21 },
+
+            // VERSION 14
+            { 14, 0, 365, 24,  4, 40,  5, 41 },
+            { 14, 1, 461, 30,  3,115,  1,116 },
+            { 14, 2, 197, 24, 11, 12,  5, 13 },
+            { 14, 3, 261, 20, 11, 16,  5, 17 },
+
+            // VERSION 15
+            { 15, 0, 415, 24,  5, 41,  5, 42 },
+            { 15, 1, 523, 22,  5, 87,  1, 88 },
+            { 15, 2, 223, 24, 11, 12,  7, 13 },
+            { 15, 3, 295, 30,  5, 24,  7, 25 },
+
+            // VERSION 16
+            { 16, 0, 453, 28,  7, 45,  3, 46 },
+            { 16, 1, 589, 24,  5, 98,  1, 99 },
+            { 16, 2, 253, 30,  3, 15, 13, 16 },
+            { 16, 3, 325, 24, 15, 19,  2, 20 },
+
+            // VERSION 17
+            { 17, 0, 507, 28, 10, 46,  1, 47 },
+            { 17, 1, 647, 28,  1,107,  5,108 },
+            { 17, 2, 283, 28,  2, 14, 17, 15 },
+            { 17, 3, 367, 28,  1, 22, 15, 23 },
+
+            // VERSION 18
+            { 18, 0, 563, 26,  9, 43,  4, 44 },
+            { 18, 1, 721, 30,  5,120,  1,121 },
+            { 18, 2, 313, 28,  2, 14, 19, 15 },
+            { 18, 3, 397, 28, 17, 22,  1, 23 },
+
+            // VERSION 19
+            { 19, 0, 627, 26,  3, 44, 11, 45 },
+            { 19, 1, 795, 28,  3,113,  4,114 },
+            { 19, 2, 341, 26,  9, 13, 16, 14 },
+            { 19, 3, 445, 26, 17, 21,  4, 22 },
+
+            // VERSION 20
+            { 20, 0, 669, 26,  3, 41, 13, 42 },
+            { 20, 1, 861, 28,  3,107,  5,108 },
+            { 20, 2, 385, 28, 15, 15, 10, 16 },
+            { 20, 3, 485, 30, 15, 24,  5, 25 },
+
+            // VERSION 21
+            { 21, 0, 714, 26, 17, 42,  0,  0 },
+            { 21, 1, 932, 28,  4,116,  4,117 },
+            { 21, 2, 406, 30, 19, 16,  6, 17 },
+            { 21, 3, 512, 28, 17, 22,  6, 23 },
+
+            // VERSION 22
+            { 22, 0, 782, 28, 17, 46,  0,  0 },
+            { 22, 1,1006, 28,  2,111,  7,112 },
+            { 22, 2, 442, 24, 34, 13,  0,  0 },
+            { 22, 3, 568, 30,  7, 24, 16, 25 },
+
+            // VERSION 23
+            { 23, 0, 860, 28,  4, 47, 14, 48 },
+            { 23, 1,1094, 30,  4,121,  5,122 },
+            { 23, 2, 464, 30, 16, 15, 14, 16 },
+            { 23, 3, 614, 30, 11, 24, 14, 25 },
+
+            // VERSION 24
+            { 24, 0, 914, 28,  6, 45, 14, 46 },
+            { 24, 1,1174, 30,  6,117,  4,118 },
+            { 24, 2, 514, 30, 30, 16,  2, 17 },
+            { 24, 3, 664, 30, 11, 24, 16, 25 },
+
+            // VERSION 25
+            { 25, 0,1000, 28,  8, 47, 13, 48 },
+            { 25, 1,1276, 26,  8,106,  4,107 },
+            { 25, 2, 538, 30, 22, 15, 13, 16 },
+            { 25, 3, 718, 30,  7, 24, 22, 25 },
+
+            // VERSION 26
+            { 26, 0,1062, 28, 19, 46,  4, 47 },
+            { 26, 1,1370, 28, 10,114,  2,115 },
+            { 26, 2, 596, 30, 33, 16,  4, 17 },
+            { 26, 3, 754, 28, 28, 22,  6, 23 },
+
+            // VERSION 27
+            { 27, 0,1128, 28, 22, 45,  3, 46 },
+            { 27, 1,1468, 30,  8,122,  4,123 },
+            { 27, 2, 628, 30, 12, 15, 28, 16 },
+            { 27, 3, 808, 30,  8, 23, 26, 24 },
+
+            // VERSION 28
+            { 28, 0,1193, 28,  3, 45, 23, 46 },
+            { 28, 1,1531, 30,  3,117, 10,118 },
+            { 28, 2, 661, 30, 11, 15, 31, 16 },
+            { 28, 3, 871, 30,  4, 24, 31, 25 },
+
+            // VERSION 29
+            { 29, 0,1267, 28, 21, 45,  7, 46 },
+            { 29, 1,1631, 30,  7,116,  7,117 },
+            { 29, 2, 701, 30, 19, 15, 26, 16 },
+            { 29, 3, 911, 30,  1, 23, 37, 24 },
+
+            // VERSION 30
+            { 30, 0,1373, 28, 19, 47, 10, 48 },
+            { 30, 1,1735, 30,  5,115, 10,116 },
+            { 30, 2, 745, 30, 23, 15, 25, 16 },
+            { 30, 3, 985, 30, 15, 24, 25, 25 },
+
+            // VERSION 31
+            { 31, 0,1455, 28,  2, 46, 29, 47 },
+            { 31, 1,1843, 30, 13,115,  3,116 },
+            { 31, 2, 793, 30, 23, 15, 28, 16 },
+            { 31, 3,1033, 30, 42, 24,  1, 25 },
+
+            // VERSION 32
+            { 32, 0,1541, 28, 10, 46, 23, 47 },
+            { 32, 1,1955, 30, 17,115,  0,  0 },
+            { 32, 2, 845, 30, 19, 15, 35, 16 },
+            { 32, 3,1115, 30, 10, 24, 35, 25 },
+
+            // VERSION 33
+            { 33, 0,1631, 28, 14, 46, 21, 47 },
+            { 33, 1,2071, 30, 17,115,  1,116 },
+            { 33, 2, 901, 30, 11, 15, 46, 16 },
+            { 33, 3,1171, 30, 29, 24, 19, 25 },
+
+            // VERSION 34
+            { 34, 0,1725, 28, 14, 46, 23, 47 },
+            { 34, 1,2191, 30, 13,115,  6,116 },
+            { 34, 2, 961, 30, 59, 16,  1, 17 },
+            { 34, 3,1231, 30, 44, 24,  7, 25 },
+
+            // VERSION 35
+            { 35, 0,1812, 28, 12, 47, 26, 48 },
+            { 35, 1,2306, 30, 12,121,  7,122 },
+            { 35, 2, 986, 30, 22, 15, 41, 16 },
+            { 35, 3,1286, 30, 39, 24, 14, 25 },
+
+            // VERSION 36
+            { 36, 0,1914, 28,  6, 47, 34, 48 },
+            { 36, 1,2434, 30,  6,121, 14,122 },
+            { 36, 2,1054, 30,  2, 15, 64, 16 },
+            { 36, 3,1354, 30, 46, 24, 10, 25 },
+
+            // VERSION 37
+            { 37, 0,1992, 28, 29, 46, 14, 47 },
+            { 37, 1,2566, 30, 17,122,  4,123 },
+            { 37, 2,1096, 30, 24, 15, 46, 16 },
+            { 37, 3,1426, 30, 49, 24, 10, 25 },
+
+            // VERSION 38
+            { 38, 0,2102, 28, 13, 46, 32, 47 },
+            { 38, 1,2702, 30,  4,122, 18,123 },
+            { 38, 2,1142, 30, 42, 15, 32, 16 },
+            { 38, 3,1502, 30, 48, 24, 14, 25 },
+
+            // VERSION 39
+            { 39, 0,2216, 28, 40, 47,  7, 48 },
+            { 39, 1,2812, 30, 20,117,  4,118 },
+            { 39, 2,1222, 30, 10, 15, 67, 16 },
+            { 39, 3,1582, 30, 43, 24, 22, 25 },
+
+            // VERSION 40
+            { 40, 0,2334, 28, 18, 47, 31, 48 },
+            { 40, 1,2956, 30, 19,118,  6,119 },
+            { 40, 2,1276, 30, 20, 15, 61, 16 },
+            { 40, 3,1666, 30, 34, 24, 34, 25 }
+        };
         /// <summary>
         /// maximum char capacities byte [version, <see cref="ErrorCorrection"/> , <see cref="CodeMode"/> ]
         /// </summary>
@@ -607,28 +851,24 @@ namespace Common.QRCode
         /// <remarks>encode in ISO/IEC 8859-1 </remarks>
         public QRCode(string text, ErrorCorrection errorlevel = ErrorCorrection.M, MaskPattern maskpattern = MaskPattern.Four)
         {
-            var encoded = Encoding.UTF8.GetBytes(text);
-            
+            var str = Encoding.UTF8.GetBytes(text);
+
             CodeModeLevel = GetSmallerCodeMode(text);
             ErrorCorrectionLevel = errorlevel;
             MaskPatternLevel = maskpattern;
-            Version = GetMinVersion(encoded.Length, CodeModeLevel, errorlevel);
+            Version = GetMinVersion(str.Length, CodeModeLevel, errorlevel);
 
             Init(Version);
 
 
-            int bits = 0;
-            if (Version <= 9) bits = CharCountIndicator[0, (int)CodeModeLevel];
-            if (Version <= 26) bits = CharCountIndicator[1, (int)CodeModeLevel];
-            if (Version <= 40) bits = CharCountIndicator[2, (int)CodeModeLevel];
+            int byteSize = ErrorCorrectionCode[(Version - 1) * 4 + (int)errorlevel, 2];
+            int bitsSize = byteSize * 8;
+            BitArray encoded = new BitArray(byteSize * 8);
+            
+            int pos = 0;
+            Encode(encoded, ref pos, str);
 
-            long data = encoded.Length | (CodeModeBits[(int)CodeModeLevel] << bits);
-
-
-            switch (CodeModeLevel)
-            {
-                case CodeMode.Alphanumeric: EncodeAlphanumeric(encoded); break;
-            }
+            Debug.WriteLine(encoded.ToExtendedRowString(pos));
         }
 
 
@@ -678,7 +918,6 @@ namespace Common.QRCode
             return CodeMode.Byte;
         }
 
-
         /// <summary>
         /// determine which is the smallest version [1-40] that can contain that number of characters
         /// for the encoding mode and desired error correction level.
@@ -695,7 +934,53 @@ namespace Common.QRCode
         }
 
 
+        /// <summary>
+        /// </summary>
+        /// <param name="offset">position in stream</param>
+        /// <param name="data">bytes to write</param>
+        /// <param name="count">bits of data to write</param>
+        void WriteToStream(BitArray stream, int offset, int data, int count)
+        {
+            int shift = 1 << (count - 1);
+            for (int i = 0; i < count; i++, shift >>= 1)
+                stream[i + offset] = (data & shift) > 0;
+        }
 
+
+        /// <summary>
+        /// </summary>
+        /// <param name="pos">update position in buffer</param>
+        void Encode(BitArray encoded, ref int pos, byte[] data)
+        {
+            //add 4bit mode indicator
+            int modeindicator = CodeModeBits[(int)CodeModeLevel];
+            WriteToStream(encoded, pos, modeindicator, 4); pos += 4;
+
+            //get requested bits character count indicator (8-16bits)
+            int i = 0;
+            while (CharCountIndicator[i, 0] < Version) i++;
+            int bits = CharCountIndicator[i, (int)CodeModeLevel + 1];
+            WriteToStream(encoded, pos, data.Length, bits); pos += bits;
+
+            switch (CodeModeLevel)
+            {
+                case CodeMode.Numeric: EncodeNumeric(encoded, ref pos, data); break;
+                case CodeMode.Alphanumeric: EncodeAlphanumeric(encoded, ref pos, data); break;
+            }
+            //pos now is size of encoded 
+            int missing = 8 - (pos % 8);
+            while (missing > 0) { encoded[pos++] = false; missing--; }
+
+            //missing bytes add 236 - 17 untill end
+            bool flag = true;
+            while (pos < encoded.Count)
+            {
+                WriteToStream(encoded, pos, flag ? 236 : 17, 8); pos += 8;
+                flag = !flag;
+            }
+
+
+        }
 
         int getDigit(byte c)
         {
@@ -714,19 +999,23 @@ namespace Common.QRCode
         ///  1. For each pair of characters, get the number representation then multiply the first by 45 and add the second, then convert to 11-bit.<br/>
         ///  2. If you are encoding an odd number of characters, final character convert it into a 6-bit.
         /// </summary>
-        void EncodeAlphanumeric(byte[] encoded)
+        void EncodeAlphanumeric(BitArray encoded, ref int pos, byte[] data)
         {
-            int bits = 0; //11bit 0x7FF
+            int i, a = 0;
+            int pair = data.Length - data.Length % 2;
 
-            for (int i = 0; i < encoded.Length; i++)
+            for (i = 0; i < pair;)
             {
-                int a = getFromAlphabet(encoded[i]);
-                bits = (bits * 45 + a);
-                if ((i + 1) % 2 == 0)
-                {
-                    bits &= 0x7FF;
-                    bits = 0;
-                }
+                //11bit 0x7FF
+                a = getFromAlphabet(data[i++]);
+                a = a * 45 + getFromAlphabet(data[i++]);
+                //a &= 0x7FF;
+                WriteToStream(encoded, pos, a, 11); pos += 11;
+            }
+            if (data.Length > pair)
+            {
+                a = getFromAlphabet(data[i++]);
+                WriteToStream(encoded, pos, a, 6); pos += 6;
             }
 
         }
@@ -737,14 +1026,14 @@ namespace Common.QRCode
         ///  3. if a group starts with a zero, interpreted as a two-digit number and convert it to 7 binary bits.<br/>
         ///  4. if a group starts with two zero, interpreted as a one-digit number and convert it to 4 binary bits.<br/>
         /// </summary>
-        void EncodeNumeric(byte[] encoded)
+        void EncodeNumeric(BitArray encoded, ref int pos, byte[] data)
         {
 
             int bits = 0; //10bit 0x3FF
 
-            for (int i=0; i < encoded.Length; i++)
+            for (int i=0; i < data.Length; i++)
             {
-                int b = getDigit(encoded[i]);
+                int b = getDigit(data[i]);
                 bits = (bits * 10 + b);
                 if ((i+1)% 3 == 0)
                 {

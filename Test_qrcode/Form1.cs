@@ -22,7 +22,7 @@ namespace Test_qrcode
         {
             InitializeComponent();
             
-            qr = new QRCode("HELLO WORLD", ErrorCorrection.M, MaskPattern.Four);
+            qr = new QRCode("HELLO WORLD", ErrorCorrection.Q, MaskPattern.Four);
 
         }
 
